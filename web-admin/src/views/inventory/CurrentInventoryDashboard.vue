@@ -91,7 +91,7 @@
         <span class="table-title">现存量详情</span>
         <el-button type="primary" size="small" @click="handleExport" :loading="exporting">导出 Excel</el-button>
       </div>
-      <el-table :data="inventoryTableData" v-loading="loading" border highlight-current-row style="width: 100%">
+      <el-table :data="inventoryTableData" v-loading="loading" border stripe highlight-current-row style="width: 100%">
         <el-table-column type="index" label="#" width="50" align="center" />
         <el-table-column prop="warehouse_name" label="仓库" width="100" align="center" />
         <el-table-column prop="location_code" label="库位" width="90" align="center" />
@@ -667,7 +667,9 @@ export default {
 :deep(.el-table tr) { background: transparent !important; }
 :deep(.el-table th) { background: rgba(255,255,255,0.03) !important; color: #fff; font-weight: 500; }
 :deep(.el-table td) { background: transparent !important; color: #fff; border-bottom-color: rgba(255,255,255,0.04); }
-:deep(.el-table__body tr:hover > td) { background: rgba(255,255,255,0.06) !important; }
+:deep(.el-table__body tr:hover > td) { background-color: rgba(0,0,0,0.2) !important; }
+:deep(.el-table__body tr:hover) { background: transparent !important; }
+:deep(.el-table--enable-row-hover .el-table__body tr:hover > td.el-table__cell) { background-color: rgba(0,0,0,0.2) !important; }
 :deep(.el-pagination) { --el-pagination-text-color: #94a3b8; }
 :deep(.el-pagination button) { color: #94a3b8; }
 :deep(.el-pagination .el-input__wrapper) { background: rgba(255,255,255,0.05); }
