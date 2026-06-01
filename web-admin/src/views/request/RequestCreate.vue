@@ -186,17 +186,14 @@
           <div style="font-size:13px; color:#909399; margin-bottom:6px;">识别关键词：</div>
           <el-tag
             v-for="kw in suggestKeywords" :key="kw"
-            :type="cameraKeyword === kw ? 'warning' : 'info'"
+            type="warning"
             size="large"
             effect="plain"
             style="margin:4px; cursor:pointer;"
-            @click="cameraKeyword = kw"
+            @click="pickKeyword(kw)"
           >{{ kw }}</el-tag>
         </div>
         <div style="margin-top:12px;">
-          <el-button type="primary" @click="usePhotoForAI" :loading="aiLoading" :disabled="!cameraKeyword">
-            <el-icon style="margin-right:4px;"><Search /></el-icon>确认AI搜索
-          </el-button>
           <el-button @click="retakePhoto">重新拍摄</el-button>
         </div>
       </div>
@@ -478,12 +475,10 @@ export default {
       })
     }
 
-    const usePhotoForAI = async () => {
-      const keyword = cameraKeyword.value
-      if (!keyword) return
+    const pickKeyword = async (kw) => {
+      if (!kw) return
       showCameraDialog.value = false
-      searchKeyword.value = keyword
-      // 用 AI 同义词扩展搜索库存
+      searchKeyword.value = kw
       await handleAISearch()
       showMaterialDialog.value = true
     }
@@ -739,7 +734,7 @@ export default {
       // 拍照识别
       showCameraDialog, cameraPreviewRef, cameraReady, cameraStarting, cameraError,
       capturedImage, cameraKeyword, suggestKeywords,
-      openCameraDialog, capturePhoto, retakePhoto, usePhotoForAI, closeCamera, handleUploadClick,
+      openCameraDialog, capturePhoto, retakePhoto, closeCamera, handleUploadClick,
       handleApplicantChange, handleApplicantBlur,
       handleBack, handleSave, handleSubmit,
       // 紧急领料
