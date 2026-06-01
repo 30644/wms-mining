@@ -37,6 +37,86 @@ def dashboard(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@router.get("/inventory-summary", summary="库存汇总报表")
+def inventory_summary(
+    warehouse_id: Optional[int] = Query(None, description="仓库ID"),
+    category_id: Optional[int] = Query(None, description="分类ID"),
+    material_name: Optional[str] = Query(None, description="物料名称"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    """库存汇总报表 - 分页物料库存明细 + 汇总统计"""
+    try:
+        from app.models.inventory import Inventory
+        from app.models.catalog import Material, MaterialCategory
+        from app.models.location import Location, Warehouse
+        from sqlalchemy import func, and_
+
+        query = db.query(Inventory, Material, Location, Warehouse).join(
+            Material, Inventory.material_id == Material.id
+        ).join(
+            Location, Inventory.location_id == Location.id
+        ).join(
+            Warehouse, Location.warehouse_id == Warehouse.id
+        ).filter(
+            Inventory.quantity > 0,
+            Material.is_active == True
+        )
+
+        if warehouse_id:
+            query = query.filter(Location.warehouse_id == warehouse_id)
+        if category_id:
+            query = query.filter(Material.category_id == category_id)
+        if material_name:
+            query = query.filter(Material.name.contains(material_name))
+
+        total = query.count()
+        total_quantity = query.with_entities(func.sum(Inventory.quantity)).scalar() or 0
+        total_items = db.query(Material).filter(Material.is_active == True).count()
+        warehouse_count = db.query(Warehouse).count()
+
+        offset = (page - 1) * page_size
+        results = query.order_by(Material.code).offset(offset).limit(page_size).all()
+
+        list_data = []
+        for inv, mat, loc, wh in results:
+            list_data.append({
+                "id": inv.id,
+                "material_id": mat.id,
+                "material_code": mat.code,
+                "material_name": mat.name,
+                "specification": mat.specification or "",
+                "unit": mat.unit or "",
+                "unit_price": float(mat.unit_price) if mat.unit_price else 0,
+                "warehouse_id": wh.id,
+                "warehouse_name": wh.name,
+                "area_name": loc.shelf.code if loc.shelf else "",
+                "location_code": loc.code,
+                "quantity": float(inv.quantity),
+                "available_quantity": float(inv.quantity),
+                "frozen_quantity": 0,
+                "total_amount": round(float(inv.quantity) * float(mat.unit_price or 0), 2),
+            })
+
+        return {
+            "code": 0, "message": "获取成功",
+            "data": {
+                "list": list_data, "total": total,
+                "stats": {
+                    "total_items": total_items,
+                    "total_quantity": float(total_quantity),
+                    "total_amount": 0,
+                    "warehouse_count": warehouse_count,
+                }
+            }
+        }
+    except Exception as e:
+        logger.error(f"库存汇总异常: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @router.get("/outbound-frequency", summary="出库频次分析")
 def outbound_frequency(
     period: str = Query('month', description="分组周期: month/quarter/year"),
