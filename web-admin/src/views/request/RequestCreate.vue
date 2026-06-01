@@ -664,6 +664,22 @@ export default {
         } catch (error) {
           console.error('加载申请详情失败', error)
         }
+      } else if (route.query.copy_from) {
+        try {
+          const res = await requestAPI.getDetail(route.query.copy_from)
+          const data = res.data
+          form.applicant_id = data.requester_id || ''
+          form.material_id = data.material_id
+          form.quantity = data.quantity
+          form.specification = data.specification || ''
+          form.unit = data.unit || ''
+          form.reason = data.reason || ''
+          form.urgency_level = data.urgency_level || 'normal'
+          selectedMaterial.value = { id: data.material_id, code: data.material_code, name: data.material_name, specification: data.specification, unit: data.unit }
+          loadStock(data.material_id)
+        } catch (error) {
+          console.error('加载申领模板失败', error)
+        }
       } else {
         try {
           const info = safeStorage.getJSON('wms_user') || {}

@@ -42,6 +42,7 @@
         <el-table-column label="操作" width="100" fixed="right">
           <template #default="{ row }">
             <el-button type="primary" link @click="handleView(row)">查看</el-button>
+            <el-button type="success" link @click="handleCopy(row)">再次申领</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -98,13 +99,14 @@ export default {
 
     const handleAdd = () => { router.push('/request/create') }
     const handleView = (row) => { router.push(`/request/create?id=${row.id}`) }
+    const handleCopy = (row) => { router.push(`/request/create?copy_from=${row.id}`) }
     const handleReset = () => {
       Object.assign(searchForm, { order_no: '', status: '' })
       loadData()
     }
 
     onMounted(() => { loadData() })
-    return { loading, tableData, searchForm, pagination, getStatusType, getStatusName, loadData, handleAdd, handleView, handleReset }
+    return { loading, tableData, searchForm, pagination, getStatusType, getStatusName, loadData, handleAdd, handleView, handleCopy, handleReset }
   }
 }
 </script>
