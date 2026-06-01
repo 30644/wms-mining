@@ -111,60 +111,28 @@ class AISearchService:
     def identify_keywords_from_image(image_b64: str) -> Optional[List[str]]:
         """
         识别图片中的物料关键词。
-        优先用 Qwen-VL 视觉模型；不可用时回退到服务端像素提取+DeepSeek推理。
+        使用 DeepSeek Vision API 直接识图。
         image_b64: base64编码的图片（不含 data:image/... 前缀）
         """
-        # 1) 尝试 Qwen-VL 视觉模型
-        if QWEN_API_KEY:
-            try:
-                import httpx
+        system_prompt = (
+            "你是矿山/工业仓储物料识别专家。识别图片中是什么工具、零件、耗材或物料。"
+            "只回复5个最可能的中文物料名称关键词，用逗号分隔，不要序号，不要其他文字。"
+        )
+        user_prompt = "请识别图中是什么物料，给出5个关键词："
 
-                headers = {
-                    "Authorization": f"Bearer {QWEN_API_KEY}",
-                    "Content-Type": "application/json",
-                }
+        result = AISearchService._call_deepseek(
+            system_prompt, user_prompt,
+            image_data=image_b64,
+            max_tokens=100, timeout=45
+        )
+        if not result:
+            return None
 
-                payload = {
-                    "model": QWEN_VL_MODEL,
-                    "max_tokens": 100,
-                    "messages": [
-                        {
-                            "role": "system",
-                            "content": "你是矿山/工业仓储物料识别专家。识别图片中是什么工具、零件、耗材或物料。只回复5个最可能的中文物料名称关键词，用逗号分隔，不要序号，不要其他文字。"
-                        },
-                        {
-                            "role": "user",
-                            "content": [
-                                {
-                                    "type": "image_url",
-                                    "image_url": {"url": f"data:image/jpeg;base64,{image_b64}"}
-                                },
-                                {
-                                    "type": "text",
-                                    "text": "请识别图中是什么物料，给出5个关键词："
-                                }
-                            ]
-                        }
-                    ],
-                }
-
-                with httpx.Client(timeout=30) as client:
-                    resp = client.post(QWEN_API_URL, headers=headers, json=payload)
-                    resp.raise_for_status()
-                    result = resp.json()
-                    text = result.get("choices", [{}])[0].get("message", {}).get("content", "").strip()
-                    if text:
-                        keywords = [kw.strip() for kw in text.replace("\n", ",").replace("，", ",").split(",") if kw.strip()][:5]
-                        if keywords:
-                            logger.info(f"Qwen-VL 识别关键词: {keywords}")
-                            return keywords
-
-            except Exception as e:
-                logger.warning(f"Qwen-VL 不可用，回退像素推理: {str(e)[:100]}")
-
-        # 2) 回退：服务端像素特征 + DeepSeek 文本推理
-        logger.info("使用 DeepSeek 像素推理回退方案")
-        return AISearchService._infer_keywords_from_pixels(image_b64)
+        keywords = [kw.strip() for kw in result.replace("\n", ",").replace("，", ",").split(",") if kw.strip()][:5]
+        if keywords:
+            logger.info(f"DeepSeek Vision 识别关键词: {keywords}")
+            return keywords
+        return None
 
     @staticmethod
     def _infer_keywords_from_pixels(image_b64: str) -> Optional[List[str]]:
