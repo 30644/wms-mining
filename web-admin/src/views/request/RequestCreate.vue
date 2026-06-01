@@ -39,7 +39,7 @@
                 @change="handleApplicantChange"
                 :loading="usersLoading"
               >
-                <el-option v-for="u in usersList" :key="u.id" :label="u.real_name + ' (' + u.role + ')'" :value="u.id" />
+                <el-option v-for="u in usersList" :key="u.id" :label="(u.real_name || u.username) + ' (' + (u.role || '') + ')'" :value="Number(u.id)" />
               </el-select>
             </el-form-item>
             <el-form-item label="申请人" v-else>
@@ -222,7 +222,7 @@ export default {
     const route = useRoute()
     const store = useStore()
     const formRef = ref()
-    const isSuperAdmin = computed(() => store.userRole === 'super_admin')
+    const isSuperAdmin = computed(() => store.userRole === 'super_admin' || store.user?.role === 'super_admin' || store.user?.is_admin)
     const currentUser = computed(() => store.user || {})
     const materialInputRef = ref()
     const fileInputRef = ref()
@@ -517,7 +517,8 @@ export default {
       try {
         if (isSuperAdmin.value) {
           const res = await userAPI.list({ page: 1, page_size: 200 })
-          usersList.value = res.data?.list || res.data || []
+          const list = res?.data?.list || res?.data || []
+          usersList.value = Array.isArray(list) ? list : (list ? [list] : [])
         } else {
           const res = await userAPI.lookup()
           const user = res.data
@@ -531,7 +532,7 @@ export default {
     }
 
     const handleApplicantChange = (userId) => {
-      const user = usersList.value.find(u => u.id === userId)
+      const user = usersList.value.find(u => Number(u.id) === Number(userId))
       if (user) {
         form.applicant_role = user.role
         formRef.value?.validateField('applicant_id')
@@ -695,7 +696,7 @@ export default {
       } else {
         try {
           const info = store.user || safeStorage.getJSON('wms_user') || {}
-          if (info.id && usersList.value.some(u => u.id === info.id)) {
+          if (info.id && usersList.value.some(u => Number(u.id) === Number(info.id))) {
             form.applicant_id = info.id
             form.applicant_role = info.role || ''
             handleApplicantChange(info.id)
