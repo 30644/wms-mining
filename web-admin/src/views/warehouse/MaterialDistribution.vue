@@ -180,7 +180,7 @@
 </template>
 
 <script>
-import { ref, reactive, onMounted, onUnmounted, nextTick } from "vue"
+import { nextTick, onBeforeUnmount, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from "element-plus"
 import * as echarts from "echarts"
 import { warehouseAPI } from "@/api/services"
