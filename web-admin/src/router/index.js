@@ -477,7 +477,7 @@ const businessRoutes = [
   {
     path: "/report",
     name: "Report",
-    redirect: "/report/summary",
+    redirect: "/report/dashboard",
     meta: { title: "数据报表", requiresAuth: true },
   },
   {

@@ -472,12 +472,6 @@ export const MENU_CONFIG = [
     ],
     children: [
       {
-        path: "/report/summary",
-        name: "InventorySummary",
-        title: "库存汇总",
-        roles: [ROLES.SUPER_ADMIN, ROLES.WAREHOUSE_MANAGER, ROLES.PROCUREMENT, ROLES.FINANCE, ROLES.VIEWER],
-      },
-      {
         path: "/report/dashboard",
         name: "ReportDashboard",
         title: "报表仪表盘",
