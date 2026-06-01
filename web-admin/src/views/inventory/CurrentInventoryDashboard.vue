@@ -91,7 +91,7 @@
         <span class="table-title">现存量详情</span>
         <el-button type="primary" size="small" @click="handleExport" :loading="exporting">导出 Excel</el-button>
       </div>
-      <el-table :data="inventoryTableData" v-loading="loading" border stripe highlight-current-row style="width: 100%">
+      <el-table :data="inventoryTableData" v-loading="loading" border highlight-current-row style="width: 100%">
         <el-table-column type="index" label="#" width="50" align="center" />
         <el-table-column prop="warehouse_name" label="仓库" width="100" align="center" />
         <el-table-column prop="location_code" label="库位" width="90" align="center" />

@@ -76,6 +76,7 @@ export const userAPI = {
   enable: (id) => service.post(`/api/users/${id}/enable`),
   resetPwd: (id, data) => service.post(`/api/users/${id}/reset-password`, data || {}),
   getRoles: () => service.get("/api/users/roles"),
+  lookup: () => service.get("/api/auth/me"),
 };
 
 // ==================== 仓库管理 ====================
