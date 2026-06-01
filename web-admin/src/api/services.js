@@ -140,6 +140,13 @@ export const materialAPI = {
       headers: { "Content-Type": "multipart/form-data" },
     })
   },
+  imageFeatures: (file) => {
+    const formData = new FormData()
+    formData.append("file", file)
+    return service.post("/api/materials/image-search", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    })
+  },
   autoFillVolume: (data) => service.patch("/api/materials/auto-fill-volume", data),
 };
 
@@ -283,6 +290,7 @@ export const requestAPI = {
   teamLeaderApprove: (id, data) => service.post(`/api/requests/material-requests/${id}/team-leader-approval?action=approve`, data || {}),
   teamLeaderReject: (id, data) => service.post(`/api/requests/material-requests/${id}/team-leader-approval?action=reject`, data || {}),
   cancel: (id) => service.post(`/api/requests/material-requests/${id}/cancel`),
+  emergencyOutbound: (data) => service.post("/api/requests/material-requests/emergency-outbound", data),
 };
 
 // ==================== 调拨管理 ====================
