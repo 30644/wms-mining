@@ -667,9 +667,7 @@ export default {
 :deep(.el-table tr) { background: transparent !important; }
 :deep(.el-table th) { background: rgba(255,255,255,0.03) !important; color: #fff; font-weight: 500; }
 :deep(.el-table td) { background: transparent !important; color: #fff; border-bottom-color: rgba(255,255,255,0.04); }
-:deep(.el-table__body tr:hover > td) { background-color: rgba(0,0,0,0.2) !important; }
-:deep(.el-table__body tr:hover) { background: transparent !important; }
-:deep(.el-table--enable-row-hover .el-table__body tr:hover > td.el-table__cell) { background-color: rgba(0,0,0,0.2) !important; }
+.table-section :deep(.el-table__body-wrapper tr:hover td) { background-color: rgba(0,0,0,0.25) !important; }
 :deep(.el-pagination) { --el-pagination-text-color: #94a3b8; }
 :deep(.el-pagination button) { color: #94a3b8; }
 :deep(.el-pagination .el-input__wrapper) { background: rgba(255,255,255,0.05); }
