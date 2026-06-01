@@ -36,11 +36,46 @@
                 v-model="form.to_warehouse_id"
                 placeholder="请选择仓库"
                 style="width: 100%"
+                @change="handleToWarehouseChange"
               >
                 <el-option
                   v-for="item in warehouseList"
                   :key="item.id"
                   :label="item.warehouse_name"
+                  :value="item.id"
+                />
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="调出库位" prop="from_location_id">
+              <el-select
+                v-model="form.from_location_id"
+                placeholder="请选择库位"
+                style="width: 100%"
+                :disabled="!form.from_warehouse_id"
+              >
+                <el-option
+                  v-for="item in fromLocations"
+                  :key="item.id"
+                  :label="item.code"
+                  :value="item.id"
+                />
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="调入库位" prop="to_location_id">
+              <el-select
+                v-model="form.to_location_id"
+                placeholder="请选择库位"
+                style="width: 100%"
+                :disabled="!form.to_warehouse_id"
+              >
+                <el-option
+                  v-for="item in toLocations"
+                  :key="item.id"
+                  :label="item.code"
                   :value="item.id"
                 />
               </el-select>
@@ -144,14 +179,29 @@ export default {
     const formRef = ref();
     const isEdit = ref(false);
     const warehouseList = ref([]);
+    const fromLocations = ref([]);
+    const toLocations = ref([]);
     const materialList = ref([]);
     const filteredMaterialList = ref([]);
     const materialSearch = ref('');
     const inventoryList = ref([]);
 
+    const loadFromLocations = async () => {
+      if (!form.from_warehouse_id) { fromLocations.value = []; return; }
+      const res = await warehouseAPI.getLocations(form.from_warehouse_id);
+      fromLocations.value = res.data?.list || res.data || [];
+    };
+    const loadToLocations = async () => {
+      if (!form.to_warehouse_id) { toLocations.value = []; return; }
+      const res = await warehouseAPI.getLocations(form.to_warehouse_id);
+      toLocations.value = res.data?.list || res.data || [];
+    };
+
     const form = reactive({
       from_warehouse_id: "",
       to_warehouse_id: "",
+      from_location_id: "",
+      to_location_id: "",
       reason: "",
       remark: "",
       items: [],
@@ -212,7 +262,13 @@ export default {
     };
     const handleFromWarehouseChange = () => {
       form.items = [];
+      form.from_location_id = "";
+      loadFromLocations();
       loadInventory();
+    };
+    const handleToWarehouseChange = () => {
+      form.to_location_id = "";
+      loadToLocations();
     };
     const handleMaterialChange = (index) => {
       const item = form.items[index];
@@ -240,9 +296,20 @@ export default {
       router.back();
     };
 
+    const checkSameLocation = () => {
+      if (form.from_warehouse_id && form.from_warehouse_id === form.to_warehouse_id) {
+        if (form.from_location_id && form.from_location_id === form.to_location_id) {
+          ElMessage.warning("调出和调入不能是同一仓库的同一库位，请选择不同库位");
+          return false;
+        }
+        ElMessage.info("同仓库不同库位调拨");
+      }
+      return true;
+    };
     const handleSave = async () => {
       try {
         await formRef.value.validate();
+        if (!checkSameLocation()) return;
         if (form.items.length === 0) {
           ElMessage.warning("请添加调拨明细");
           return;
@@ -257,6 +324,7 @@ export default {
     const handleSubmit = async () => {
       try {
         await formRef.value.validate();
+        if (!checkSameLocation()) return;
         if (form.items.length === 0) {
           ElMessage.warning("请添加调拨明细");
           return;
@@ -281,6 +349,9 @@ export default {
       form,
       rules,
       warehouseList,
+      fromLocations,
+      toLocations,
+      handleToWarehouseChange,
       filteredMaterialList,
       materialSearch,
       filterMaterialList,
