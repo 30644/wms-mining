@@ -22,6 +22,8 @@ class TransferOrderItemRequest(BaseModel):
 class CreateTransferOrderRequest(BaseModel):
     from_warehouse_id: int = Field(..., description="调出仓库ID")
     to_warehouse_id: int = Field(..., description="调入仓库ID")
+    from_location_id: Optional[int] = Field(None, description="调出库位ID")
+    to_location_id: Optional[int] = Field(None, description="调入库位ID")
     reason: Optional[str] = Field(None, description="调拨原因")
     remark: Optional[str] = Field(None, description="备注")
     items: List[TransferOrderItemRequest] = Field(..., description="调拨明细")
