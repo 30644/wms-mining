@@ -512,7 +512,8 @@ export default {
     const loadUsers = async () => {
       try {
         const res = await userAPI.lookup()
-        usersList.value = res.data || []
+        const user = res.data
+        usersList.value = user ? [user] : []
       } catch (error) {
         console.error('加载用户列表失败', error)
       }
