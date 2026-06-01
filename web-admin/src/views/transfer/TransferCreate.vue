@@ -162,7 +162,7 @@
 </template>
 
 <script>
-import { ref, reactive, computed, onMounted } from "vue";
+import { ref, reactive, computed, onMounted, watch } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { ElMessage } from "element-plus";
 import {
@@ -306,6 +306,9 @@ export default {
       }
       return true;
     };
+    watch([() => form.from_location_id, () => form.to_location_id], () => {
+      if (form.from_location_id && form.to_location_id) checkSameLocation();
+    });
     const handleSave = async () => {
       try {
         await formRef.value.validate();
