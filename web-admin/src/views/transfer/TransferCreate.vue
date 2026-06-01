@@ -67,6 +67,7 @@
         <el-divider content-position="left">调拨明细</el-divider>
 
         <div class="toolbar">
+          <el-input v-model="materialSearch" placeholder="搜索物料编码/名称" clearable style="width: 260px" @input="filterMaterialList" />
           <el-button type="primary" @click="handleAddRow">添加物料</el-button>
         </div>
         <el-table :data="form.items" border stripe>
@@ -81,7 +82,7 @@
                 @change="handleMaterialChange($index)"
               >
                 <el-option
-                  v-for="item in materialList"
+                  v-for="item in filteredMaterialList"
                   :key="item.id"
                   :label="`${item.material_code} - ${item.material_name}`"
                   :value="item.id"
@@ -144,6 +145,8 @@ export default {
     const isEdit = ref(false);
     const warehouseList = ref([]);
     const materialList = ref([]);
+    const filteredMaterialList = ref([]);
+    const materialSearch = ref('');
     const inventoryList = ref([]);
 
     const form = reactive({
@@ -188,10 +191,20 @@ export default {
           unit: i.unit || i.material_unit || '',
           available_quantity: i.available_quantity || i.quantity || 0,
         }));
+        filterMaterialList();
       } catch (e) {
         ElMessage.error('加载库存失败: ' + (e?.message || ''));
         materialList.value = [];
+        filteredMaterialList.value = [];
       }
+    };
+    const filterMaterialList = () => {
+      const kw = (materialSearch.value || '').toLowerCase();
+      if (!kw) { filteredMaterialList.value = [...materialList.value]; return; }
+      filteredMaterialList.value = materialList.value.filter((m) =>
+        (m.material_code || '').toLowerCase().includes(kw) ||
+        (m.material_name || '').toLowerCase().includes(kw)
+      );
     };
     const getAvailableStock = (materialId) => {
       const inv = inventoryList.value.find((i) => i.material_id === materialId);
@@ -268,7 +281,9 @@ export default {
       form,
       rules,
       warehouseList,
-      materialList,
+      filteredMaterialList,
+      materialSearch,
+      filterMaterialList,
       totalQuantity,
       getAvailableStock,
       handleFromWarehouseChange,
