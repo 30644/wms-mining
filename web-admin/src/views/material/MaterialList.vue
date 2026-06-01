@@ -294,7 +294,11 @@ export default {
 
     const handleExport = async () => {
       try {
-        const res = await materialAPI.exportExcel(searchForm)
+        const params = {
+          search: searchForm.material_name || searchForm.material_code || undefined,
+          category_id: searchForm.category_id || undefined
+        }
+        const res = await materialAPI.exportExcel(params)
         const blob = new Blob([res], { type: 'application/vnd.ms-excel' })
         const url = window.URL.createObjectURL(blob)
         const link = document.createElement('a')
@@ -304,7 +308,7 @@ export default {
         window.URL.revokeObjectURL(url)
         ElMessage.success('导出成功')
       } catch (error) {
-        console.error('导出失败:', error)
+        ElMessage.error(error?.message || '导出失败')
       }
     }
     
