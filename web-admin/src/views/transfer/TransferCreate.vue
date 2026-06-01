@@ -67,8 +67,8 @@
         <el-divider content-position="left">调拨明细</el-divider>
 
         <div class="toolbar">
-          <el-input v-model="materialSearch" placeholder="搜索物料编码/名称" clearable style="width: 260px" @input="filterMaterialList" />
-          <el-button type="primary" @click="handleAddRow">添加物料</el-button>
+          <el-input v-model="materialSearch" placeholder="搜索物料编码/名称" clearable style="width: 260px" @input="filterMaterialList" :disabled="!form.from_warehouse_id" />
+          <el-button type="primary" @click="handleAddRow" :disabled="!form.from_warehouse_id">添加物料</el-button>
         </div>
         <el-table :data="form.items" border stripe>
           <el-table-column type="index" label="序号" width="60" />
