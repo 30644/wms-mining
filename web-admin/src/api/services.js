@@ -466,3 +466,47 @@ export const logAPI = {
       responseType: "blob",
     }),
 };
+
+// ==================== 通知消息 ====================
+export const notificationAPI = {
+  list: (params) => service.get("/api/notification/list", { params }),
+  unreadCount: () => service.get("/api/notification/unread-count"),
+  markRead: (id) => service.post(`/api/notification/${id}/read`),
+  markAllRead: () => service.post("/api/notification/read-all"),
+};
+
+// ==================== 设备管理 ====================
+export const equipmentAPI = {
+  list: (params) => service.get("/api/equipment", { params }),
+  create: (data) => service.post("/api/equipment", data),
+  update: (id, data) => service.put(`/api/equipment/${id}`, data),
+  delete: (id) => service.delete(`/api/equipment/${id}`),
+};
+
+// ==================== 采购管理 ====================
+export const procurementAPI = {
+  list: (params) => service.get("/api/procurement", { params }),
+  create: (data) => service.post("/api/procurement", data),
+  getDashboard: () => service.get("/api/procurement/dashboard"),
+};
+
+// ==================== 维修套包 ====================
+export const repairKitAPI = {
+  list: (params) => service.get("/api/repair-kit", { params }),
+  create: (data) => service.post("/api/repair-kit", data),
+  getDetail: (id) => service.get(`/api/repair-kit/${id}`),
+};
+
+// ==================== 数据备份 ====================
+export const backupAPI = {
+  list: () => service.get("/api/backup/list"),
+  create: () => service.post("/api/backup/create"),
+  restore: (id) => service.post(`/api/backup/${id}/restore`),
+  download: (id) => service.get(`/api/backup/${id}/download`, { responseType: "blob" }),
+};
+
+// ==================== 二维码 ====================
+export const qrcodeAPI = {
+  generate: (params) => service.get("/api/qrcode/generate", { params }),
+  scan: (code) => service.get(`/api/qrcode/scan/${code}`),
+};
