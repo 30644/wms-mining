@@ -7,11 +7,54 @@
           <div>
             <el-button @click="handleBack">返回</el-button>
             <el-button v-if="showSave" type="primary" @click="handleSave">保存</el-button>
-            <el-button v-if="showSubmit" type="success" @click="handleSubmit">提交审批</el-button>
+            <el-button v-if="showSubmit" :type="isEmergency ? 'danger' : 'success'" @click="handleSubmit">
+              {{ isEmergency ? '紧急出库' : '提交审批' }}
+            </el-button>
           </div>
         </div>
       </template>
-      <el-form :model="form" :rules="rules" ref="formRef" label-width="100px">
+
+      <!-- 领料模式选择（仅新建时） -->
+      <el-form-item label="领料模式" v-if="!isEdit" style="margin-bottom: 20px;">
+        <el-radio-group v-model="isEmergency" size="large">
+          <el-radio-button :value="false">普通领料</el-radio-button>
+          <el-radio-button :value="true">
+            <span style="color: #e6a23c;">紧急领料</span>
+            <el-tooltip content="跳过审批直接出库扣减库存，事后补审批" placement="top">
+              <el-icon style="margin-left: 4px; vertical-align: middle;"><QuestionFilled /></el-icon>
+            </el-tooltip>
+          </el-radio-button>
+        </el-radio-group>
+      </el-form-item>
+
+      <el-form :model="form" :rules="computedRules" ref="formRef" label-width="100px">
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="申请人" prop="applicant_id">
+              <el-select
+                v-model="form.applicant_id"
+                filterable
+                placeholder="请选择申请人"
+                :disabled="isReadonly"
+                style="width: 100%"
+                @change="handleApplicantChange"
+                @blur="handleApplicantBlur"
+              >
+                <el-option v-for="u in usersList" :key="u.id" :label="u.real_name" :value="u.id" />
+                <template #empty>
+                  <div style="padding: 8px; text-align: center; color: #f56c6c;">
+                    申请人不存在，请联系管理员分配账号进行领料
+                  </div>
+                </template>
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="角色">
+              <el-input :model-value="getRoleName(form.applicant_role)" disabled />
+            </el-form-item>
+          </el-col>
+        </el-row>
         <el-row :gutter="20">
           <el-col :span="12">
             <el-form-item label="物料" prop="material_id">
@@ -69,15 +112,6 @@
               <el-date-picker v-model="form.expected_date" type="date" placeholder="请选择日期" :disabled="isReadonly" style="width: 100%" value-format="YYYY-MM-DD" />
             </el-form-item>
           </el-col>
-          <el-col :span="12">
-            <el-form-item label="紧急程度" prop="urgency_level">
-              <el-select v-model="form.urgency_level" placeholder="请选择" :disabled="isReadonly" style="width: 100%">
-                <el-option label="普通" value="normal" />
-                <el-option label="紧急" value="urgent" />
-                <el-option label="非常紧急" value="very_urgent" />
-              </el-select>
-            </el-form-item>
-          </el-col>
         </el-row>
         <el-form-item label="用途" prop="reason">
           <el-input v-model="form.reason" type="textarea" :rows="2" :disabled="isReadonly" placeholder="请输入用途" />
@@ -101,10 +135,10 @@
           <el-button type="success" @click="handleAISearch" :loading="aiLoading" :disabled="!searchKeyword.trim()">
             AI搜索
           </el-button>
-          <el-button @click="handleImageUpload" :loading="aiLoading">
-            <el-icon style="vertical-align: middle; margin-right: 4px;"><Camera /></el-icon>拍照识别
+          <el-button type="warning" @click="openCameraDialog" :loading="aiLoading">
+            <el-icon style="vertical-align: middle; margin-right: 4px;"><Camera /></el-icon>AI拍照识物
           </el-button>
-          <input ref="fileInputRef" type="file" accept="image/*" capture="environment" style="display:none" @change="handleFileSelected" />
+          <input ref="fileInputRef" type="file" accept="image/*" style="display:none" @change="handleFileSelected" />
         </el-form-item>
       </el-form>
       <div v-if="aiExpandedTerms.length > 0" style="margin-bottom: 10px; font-size: 13px; color: #409eff;">
@@ -132,19 +166,59 @@
         未找到匹配的物料
       </div>
     </el-dialog>
+
+    <!-- 拍照识别对话框 -->
+    <el-dialog v-model="showCameraDialog" title="AI拍照识物" width="550px" destroy-on-close @closed="closeCamera">
+      <div v-if="!capturedImage" style="text-align: center;">
+        <div ref="cameraPreviewRef" class="camera-preview" style="background:#000; border-radius:8px; overflow:hidden; height:350px; display:flex; align-items:center; justify-content:center;">
+          <span v-if="cameraStarting" style="color:#fff;">正在启动摄像头...</span>
+          <span v-else-if="cameraError" style="color:#f56c6c;">{{ cameraError }}</span>
+        </div>
+        <div style="margin-top:12px;">
+          <el-button type="warning" @click="capturePhoto" :disabled="!cameraReady || cameraStarting" :loading="cameraStarting">
+            <el-icon style="margin-right:4px;"><Camera /></el-icon>AI拍照识物
+          </el-button>
+          <el-button @click="handleUploadClick" :loading="aiLoading">
+            <el-icon style="margin-right:4px;"><UploadFilled /></el-icon>上传照片
+          </el-button>
+        </div>
+      </div>
+      <div v-else style="text-align:center;">
+        <img :src="capturedImage" style="max-width:100%; max-height:180px; border-radius:8px; object-fit:contain;" />
+        <div v-if="suggestKeywords.length > 0" style="margin-top:12px;">
+          <div style="font-size:13px; color:#909399; margin-bottom:6px;">识别关键词：</div>
+          <el-tag
+            v-for="kw in suggestKeywords" :key="kw"
+            :type="cameraKeyword === kw ? 'warning' : 'info'"
+            size="large"
+            effect="plain"
+            style="margin:4px; cursor:pointer;"
+            @click="cameraKeyword = kw"
+          >{{ kw }}</el-tag>
+        </div>
+        <div style="margin-top:12px;">
+          <el-button type="primary" @click="usePhotoForAI" :loading="aiLoading" :disabled="!cameraKeyword">
+            <el-icon style="margin-right:4px;"><Search /></el-icon>确认AI搜索
+          </el-button>
+          <el-button @click="retakePhoto">重新拍摄</el-button>
+        </div>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <script>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { Search, Camera } from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
-import { requestAPI, materialAPI, inventoryAPI } from '@/api/services'
+import { Search, Camera, QuestionFilled } from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { requestAPI, materialAPI, inventoryAPI, userAPI } from '@/api/services'
+import safeStorage from '@/utils/safeStorage'
+import safeStorage from '@/utils/safeStorage'
 
 export default {
   name: 'RequestCreate',
-  components: { Search, Camera },
+  components: { Search, Camera, QuestionFilled },
   setup() {
     const router = useRouter()
     const route = useRoute()
@@ -156,6 +230,9 @@ export default {
     const stockList = ref([])
     const selectedMaterial = ref(null)
 
+    // 紧急领料
+    const isEmergency = ref(false)
+
     // 物料搜索对话框
     const showMaterialDialog = ref(false)
     const searchKeyword = ref('')
@@ -165,8 +242,22 @@ export default {
     const aiLoading = ref(false)
     const aiExpandedTerms = ref([])
     const identifiedName = ref('')
+    const usersList = ref([])
+
+    // 拍照识别
+    const showCameraDialog = ref(false)
+    const cameraPreviewRef = ref(null)
+    const cameraReady = ref(false)
+    const cameraStarting = ref(false)
+    const cameraError = ref('')
+    const capturedImage = ref('')
+    let cameraStream = null
+    const cameraKeyword = ref('')
+    const suggestKeywords = ref([])
 
     const form = reactive({
+      applicant_id: '',
+      applicant_role: '',
       material_id: '',
       quantity: 1,
       specification: '',
@@ -174,7 +265,7 @@ export default {
       reason: '',
       remark: '',
       expected_date: new Date().toISOString().slice(0, 10),
-      urgency_level: 'normal'
+      urgency_level: 'normal',
     })
 
     const materialDisplay = computed({
@@ -187,7 +278,9 @@ export default {
     })
 
     const pageTitle = computed(() => {
-      if (!isEdit.value) return '新增领料申请'
+      if (!isEdit.value) {
+        return isEmergency.value ? '紧急领料出库' : '新增领料申请'
+      }
       const statusMap = { draft: '编辑草稿', pending_leader_review: '申请详情', pending_warehouse_outbound: '申请详情', leader_rejected: '申请详情', completed: '申请详情' }
       return statusMap[requestStatus.value] || '申请详情'
     })
@@ -206,11 +299,24 @@ export default {
       return map[status] || status
     }
 
-    const rules = {
+    const getRoleName = (role) => {
+      const map = {
+        super_admin: '超级管理员', warehouse_manager: '仓库管理员', warehouse_operator: '仓库操作员',
+        procurement_officer: '采购员', technical_officer: '技术员', finance: '财务',
+        receiving_inspector: '验收员', team_leader: '班长', employee: '员工',
+        department_leader: '部门领导', viewer: '观察员'
+      }
+      return map[role] || role || '-'
+    }
+
+    const baseRules = {
+      applicant_id: [{ required: true, message: '申请人不存在，请联系管理员分配账号进行领料', trigger: 'blur' }],
       material_id: [{ required: true, message: '请选择物料', trigger: 'change' }],
       quantity: [{ required: true, message: '请输入数量', trigger: 'blur' }],
       reason: [{ required: true, message: '请输入用途', trigger: 'blur' }]
     }
+
+    const computedRules = computed(() => baseRules)
 
     const handleSearchMaterial = async () => {
       searchLoading.value = true
@@ -218,15 +324,13 @@ export default {
       aiExpandedTerms.value = []
       identifiedName.value = ''
       try {
-        const params = { page: 1, page_size: 9999 }
+        const params = { page: 1, page_size: 500 }
         const keyword = searchKeyword.value.trim()
         if (keyword) {
-          params.material_code = keyword
-          params.material_name = keyword
+          params.search = keyword
         }
         const res = await inventoryAPI.query(params)
         let list = res.data?.list || []
-        // 按物料去重，同物料显示一条
         const seen = new Set()
         list = list.filter(item => {
           const key = item.material_id || item.material_code
@@ -265,31 +369,128 @@ export default {
       }
     }
 
-    const handleImageUpload = () => {
+    // ========== 拍照识别 ==========
+
+    const handleUploadClick = () => {
+      if (showCameraDialog.value) {
+        closeCamera()
+        showCameraDialog.value = false
+      }
       fileInputRef.value?.click()
+    }
+
+    const openCameraDialog = async () => {
+      // 关闭物料搜索对话框避免overlay遮挡
+      showMaterialDialog.value = false
+      showCameraDialog.value = true
+      capturedImage.value = ''
+      cameraKeyword.value = ''
+      cameraError.value = ''
+      cameraReady.value = false
+      cameraStarting.value = true
+
+      try {
+        await nextTick()
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
+        })
+
+        if (!cameraPreviewRef.value) { cameraStarting.value = false; return }
+
+        const existing = cameraPreviewRef.value.querySelector('video')
+        if (existing) existing.remove()
+
+        const video = document.createElement('video')
+        video.setAttribute('playsinline', 'true')
+        video.setAttribute('autoplay', 'true')
+        video.style.width = '100%'
+        video.style.height = '100%'
+        video.style.objectFit = 'cover'
+        video.style.borderRadius = '8px'
+        video.srcObject = cameraStream
+        cameraPreviewRef.value.appendChild(video)
+
+        await video.play()
+        cameraReady.value = true
+      } catch (e) {
+        cameraError.value = '摄像头启动失败: ' + (e.message || '请检查权限和连接')
+      } finally {
+        cameraStarting.value = false
+      }
+    }
+
+    const fetchSuggestKeywords = async () => {
+      suggestKeywords.value = []
+      try {
+        const res = await materialAPI.imageFeatures(capturedImage.value)
+        suggestKeywords.value = (res.data || {}).keywords || []
+      } catch (e) {
+        console.error('图片识别失败', e)
+        suggestKeywords.value = []
+      }
+    }
+
+    const capturePhoto = () => {
+      if (!cameraPreviewRef.value || !cameraReady.value) return
+      const video = cameraPreviewRef.value.querySelector('video')
+      if (!video) return
+
+      const canvas = document.createElement('canvas')
+      canvas.width = video.videoWidth || 640
+      canvas.height = video.videoHeight || 480
+      const ctx = canvas.getContext('2d')
+      ctx.drawImage(video, 0, 0)
+      capturedImage.value = canvas.toDataURL('image/jpeg', 0.9)
+      cameraReady.value = false
+      cameraKeyword.value = ''
+      fetchSuggestKeywords()
+    }
+
+    const retakePhoto = () => {
+      capturedImage.value = ''
+      cameraKeyword.value = ''
+      suggestKeywords.value = []
+      cameraReady.value = true
+      if (cameraStream) {
+        const video = cameraPreviewRef.value?.querySelector('video')
+        if (video) video.play()
+      }
+    }
+
+    const usePhotoForAI = async () => {
+      const keyword = cameraKeyword.value
+      if (!keyword) return
+      showCameraDialog.value = false
+      searchKeyword.value = keyword
+      // 用 AI 同义词扩展搜索库存
+      await handleAISearch()
+      showMaterialDialog.value = true
+    }
+
+    const closeCamera = () => {
+      cameraReady.value = false
+      capturedImage.value = ''
+      cameraKeyword.value = ''
+      suggestKeywords.value = []
+      cameraError.value = ''
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(t => t.stop())
+        cameraStream = null
+      }
     }
 
     const handleFileSelected = async (e) => {
       const file = e.target.files?.[0]
       if (!file) return
-      aiLoading.value = true
-      searched.value = true
-      aiExpandedTerms.value = []
-      identifiedName.value = ''
-      try {
-        const res = await materialAPI.imageSearch(file)
-        const data = res.data || {}
-        searchResult.value = (data.list || []).map(m => ({ ...m, _aiMatched: true }))
-        identifiedName.value = data.identified_name || ''
-      } catch (error) {
-        console.error(error)
-        const msg = error.response?.data?.detail || error.response?.data?.message || '图片识别失败'
-        ElMessage.error(msg)
-        searchResult.value = []
-      } finally {
-        aiLoading.value = false
-        e.target.value = ''
+      const reader = new FileReader()
+      reader.onload = async () => {
+        capturedImage.value = reader.result
+        cameraKeyword.value = ''
+        showCameraDialog.value = true
+        fetchSuggestKeywords()
       }
+      reader.readAsDataURL(file)
+      e.target.value = ''
     }
 
     const handleSelectMaterial = (row) => {
@@ -298,8 +499,6 @@ export default {
       form.specification = row.specification || ''
       form.unit = row.material_unit || row.unit || ''
       showMaterialDialog.value = false
-
-      // 查询库存
       loadStock(form.material_id)
     }
 
@@ -311,6 +510,31 @@ export default {
       stockList.value = []
     }
 
+    const loadUsers = async () => {
+      try {
+        const res = await userAPI.lookup()
+        usersList.value = res.data || []
+      } catch (error) {
+        console.error('加载用户列表失败', error)
+      }
+    }
+
+    const handleApplicantChange = (userId) => {
+      const user = usersList.value.find(u => u.id === userId)
+      if (user) {
+        form.applicant_role = user.role
+        formRef.value?.validateField('applicant_id')
+      } else {
+        form.applicant_role = ''
+      }
+    }
+
+    const handleApplicantBlur = () => {
+      if (!form.applicant_id) {
+        formRef.value?.validateField('applicant_id')
+      }
+    }
+
     const handleOpenMaterialDialog = () => {
       searchKeyword.value = ''
       searched.value = false
@@ -318,6 +542,7 @@ export default {
       aiExpandedTerms.value = []
       identifiedName.value = ''
       showMaterialDialog.value = true
+      handleSearchMaterial()
     }
 
     const loadStock = async (materialId) => {
@@ -342,6 +567,9 @@ export default {
           expected_date: form.expected_date || undefined,
           urgency_level: form.urgency_level
         }
+        if (!isEdit.value) {
+          payload.requester_id = form.applicant_id
+        }
         if (isEdit.value) {
           await requestAPI.update(route.query.id, payload)
           ElMessage.success('保存成功')
@@ -353,7 +581,8 @@ export default {
       } catch (error) {
         if (error !== 'cancel') {
           console.error(error)
-          ElMessage.error('保存失败')
+          const msg = error?.response?.data?.detail || error?.message || '保存失败'
+          ElMessage.error(msg)
         }
       }
     }
@@ -361,18 +590,40 @@ export default {
     const handleSubmit = async () => {
       try {
         await formRef.value.validate()
+
+        // 紧急领料：调用紧急出库接口
+        if (isEmergency.value) {
+          try {
+            await ElMessageBox.confirm(
+              `确认紧急出库？将立即扣减库存，事后需要补审批。`,
+              '紧急领料确认',
+              { type: 'warning', confirmButtonText: '确认出库', cancelButtonText: '取消' }
+            )
+          } catch { return }
+
+          const payload = {
+            material_id: form.material_id,
+            quantity: form.quantity,
+            reason: form.reason,
+          }
+          await requestAPI.emergencyOutbound(payload)
+          ElMessage.success('紧急领料出库成功，等待事后审批')
+          router.push('/request/list')
+          return
+        }
+
+        // 普通领料
         if (isEdit.value && requestStatus.value === 'draft') {
-          // 草稿提交审批
           await requestAPI.submit(route.query.id)
           ElMessage.success('提交审批成功')
         } else {
-          // 新建并提交
           const payload = {
             material_id: form.material_id,
             quantity: form.quantity,
             reason: form.reason,
             expected_date: form.expected_date || undefined,
-            urgency_level: form.urgency_level
+            urgency_level: form.urgency_level,
+            requester_id: form.applicant_id
           }
           await requestAPI.createAndSubmit(payload)
           ElMessage.success('提交成功')
@@ -381,17 +632,25 @@ export default {
       } catch (error) {
         if (error !== 'cancel') {
           console.error(error)
-          ElMessage.error('提交失败')
+          const msg = error?.response?.data?.detail || error?.message || '提交失败'
+          ElMessage.error(msg)
         }
       }
     }
 
+    onBeforeUnmount(() => {
+      closeCamera()
+    })
+
     onMounted(async () => {
+      await loadUsers()
       if (route.query.id) {
         isEdit.value = true
         try {
           const res = await requestAPI.getDetail(route.query.id)
           const data = res.data
+          form.applicant_id = data.requester_id || ''
+          form.applicant_role = data.requester_role || ''
           form.material_id = data.material_id
           form.quantity = data.quantity
           form.specification = data.specification || ''
@@ -402,22 +661,36 @@ export default {
           form.urgency_level = data.urgency_level || 'normal'
           requestStatus.value = data.status || ''
           selectedMaterial.value = { id: data.material_id, code: data.material_code, name: data.material_name, specification: data.specification, unit: data.unit }
-          // 加载库存信息
           loadStock(data.material_id)
         } catch (error) {
           console.error('加载申请详情失败', error)
         }
+      } else {
+        try {
+          const info = safeStorage.getJSON('wms_user') || {}
+          if (info.id) {
+            form.applicant_id = info.id
+            handleApplicantChange(info.id)
+          }
+        } catch (e) { /* ignore */ }
       }
     })
 
     return {
-      formRef, materialInputRef, fileInputRef, isEdit, form, rules, stockList, materialDisplay,
-      pageTitle, showSave, showSubmit, isReadonly, getStatusType, getStatusName,
+      formRef, materialInputRef, fileInputRef, isEdit, form, stockList, materialDisplay,
+      pageTitle, showSave, showSubmit, isReadonly, getStatusType, getStatusName, getRoleName,
       showMaterialDialog, searchKeyword, searchResult, searchLoading, searched,
-      aiLoading, aiExpandedTerms, identifiedName,
-      handleSearchMaterial, handleAISearch, handleImageUpload, handleFileSelected,
+      aiLoading, aiExpandedTerms, identifiedName, usersList,
+      handleSearchMaterial, handleAISearch, handleFileSelected,
       handleSelectMaterial, handleClearMaterial, handleOpenMaterialDialog,
-      handleBack, handleSave, handleSubmit
+      // 拍照识别
+      showCameraDialog, cameraPreviewRef, cameraReady, cameraStarting, cameraError,
+      capturedImage, cameraKeyword, suggestKeywords,
+      openCameraDialog, capturePhoto, retakePhoto, usePhotoForAI, closeCamera, handleUploadClick,
+      handleApplicantChange, handleApplicantBlur,
+      handleBack, handleSave, handleSubmit,
+      // 紧急领料
+      isEmergency, computedRules,
     }
   }
 }
@@ -425,4 +698,5 @@ export default {
 
 <style scoped>
 .card-header { display: flex; justify-content: space-between; align-items: center; }
+.camera-preview { min-height: 200px; }
 </style>

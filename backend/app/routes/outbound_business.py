@@ -6,13 +6,12 @@
 """
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Body, Path, status
-from fastapi import status as http_status
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 from datetime import datetime
 
 from app.database import get_db
-from app.models import OutboundOrder, OutboundOrderItem
+from app.models import OutboundOrder, OutboundOrderItem, Material
 from app.schemas.common import APIResponse
 from app.utils.auth import get_current_user
 from app.services.outbound_service import OutboundService
@@ -48,6 +47,7 @@ class CreateOutboundOrderRequest(BaseModel):
     recipient_department: Optional[str] = Field(None, description="领用部门", max_length=50)
     save_as_draft: Optional[bool] = Field(False, description="是否保存为草稿（默认直接提交审核）")
     reason: Optional[str] = Field(None, description="出库原因", max_length=200)
+    emergency: Optional[bool] = Field(False, description="紧急领料（跳过审批直接出库，需事后审批）")
 
     class Config:
         schema_extra = {
@@ -104,7 +104,7 @@ async def check_inventory(
     try:
         # 权限检查
         if not PermissionService.check_permission(current_user.id, "inventory:view", db):
-            raise HTTPException(status_code=http_status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
 
         is_available, available_qty, locations = OutboundService.check_inventory_available(
             material_id=material_id,
@@ -145,7 +145,7 @@ async def fifo_recommend(
     """
     try:
         if not PermissionService.check_permission(current_user.id, "outbound:create", db):
-            raise HTTPException(status_code=http_status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
 
         recommendations = OutboundService.get_fifo_recommendation(
             material_id=material_id,
@@ -177,7 +177,7 @@ async def fifo_recommend(
 # 出库单创建和管理接口
 # ============================================================================
 
-@router.post("/orders", summary="创建出库单", status_code=http_status.HTTP_201_CREATED)
+@router.post("/orders", summary="创建出库单", status_code=status.HTTP_201_CREATED)
 async def create_outbound_order(
     request: CreateOutboundOrderRequest,
     db: Session = Depends(get_db),
@@ -198,7 +198,7 @@ async def create_outbound_order(
         # 权限检查
         if not PermissionService.check_permission(current_user.id, "outbound:create", db):
             logger.warning(f"无权限创建出库单 | 用户ID: {current_user.id}")
-            raise HTTPException(status_code=http_status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
 
         success, msg, outbound_order = OutboundService.create_outbound_order(
             outbound_type=request.outbound_type,
@@ -217,7 +217,7 @@ async def create_outbound_order(
         )
 
         if not success:
-            raise HTTPException(status_code=http_status.HTTP_400_BAD_REQUEST, detail=msg)
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=msg)
 
         return APIResponse(
             code=0,
@@ -232,7 +232,7 @@ async def create_outbound_order(
         raise HTTPException(status_code=500, detail=f"创建出库单失败: {str(e)}")
 
 
-@router.post("/create-and-submit", summary="创建并提交出库单", status_code=http_status.HTTP_201_CREATED)
+@router.post("/create-and-submit", summary="创建并提交出库单", status_code=status.HTTP_201_CREATED)
 async def create_and_submit_outbound_order(
     request: CreateOutboundOrderRequest,
     db: Session = Depends(get_db),
@@ -241,7 +241,7 @@ async def create_and_submit_outbound_order(
     try:
         if not PermissionService.check_permission(current_user.id, "outbound:create", db):
             logger.warning(f"无权限创建并提交出库单 | 用户ID: {current_user.id}")
-            raise HTTPException(status_code=http_status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
 
         # 直接提交（不保存为草稿）
         request.save_as_draft = False
@@ -262,7 +262,7 @@ async def create_and_submit_outbound_order(
         )
 
         if not success:
-            raise HTTPException(status_code=http_status.HTTP_400_BAD_REQUEST, detail=msg)
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=msg)
 
         return APIResponse(
             code=0,
@@ -282,6 +282,7 @@ async def get_outbound_orders(
     status: Optional[str] = Query(None, description="单据状态"),
     material_id: Optional[int] = Query(None, description="物资ID"),
     order_no: Optional[str] = Query(None, description="出库单号"),
+    keyword: Optional[str] = Query(None, description="关键词搜索（单号/物料名称/领用人）"),
     start_date: Optional[str] = Query(None, description="开始日期（YYYY-MM-DD）"),
     end_date: Optional[str] = Query(None, description="结束日期（YYYY-MM-DD）"),
     page: int = Query(1, ge=1, description="页码"),
@@ -297,7 +298,7 @@ async def get_outbound_orders(
     try:
         # 权限检查
         if not PermissionService.check_permission(current_user.id, "outbound:view", db):
-            raise HTTPException(status_code=http_status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
 
         # 解析日期
         start_datetime = None
@@ -319,6 +320,7 @@ async def get_outbound_orders(
             status=status,
             material_id=material_id,
             order_no=order_no,
+            keyword=keyword,
             start_date=start_datetime,
             end_date=end_datetime,
             page=page,
@@ -355,11 +357,11 @@ async def get_outbound_order_detail(
     try:
         # 权限检查
         if not PermissionService.check_permission(current_user.id, "outbound:view", db):
-            raise HTTPException(status_code=http_status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
 
         order = db.query(OutboundOrder).filter(OutboundOrder.id == order_id).first()
         if not order:
-            raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail="出库单不存在")
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="出库单不存在")
 
         return APIResponse(
             code=0,
@@ -394,7 +396,7 @@ async def approve_outbound_order(
         # 权限检查
         if not PermissionService.check_permission(current_user.id, "outbound:approve", db):
             logger.warning(f"无权限批准出库单 | 用户ID: {current_user.id}")
-            raise HTTPException(status_code=http_status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
 
         success, msg = OutboundService.approve_outbound_order(
             outbound_order_id=order_id,
@@ -405,7 +407,7 @@ async def approve_outbound_order(
         )
 
         if not success:
-            raise HTTPException(status_code=http_status.HTTP_400_BAD_REQUEST, detail=msg)
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=msg)
 
         order = db.query(OutboundOrder).filter(OutboundOrder.id == order_id).first()
 
@@ -440,7 +442,7 @@ async def execute_outbound_order(
     try:
         if not PermissionService.check_permission(current_user.id, "outbound:create", db):
             logger.warning(f"无权限执行出库 | 用户ID: {current_user.id}")
-            raise HTTPException(status_code=http_status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
 
         success, msg = OutboundService.execute_outbound_order(
             outbound_order_id=order_id,
@@ -449,7 +451,7 @@ async def execute_outbound_order(
         )
 
         if not success:
-            raise HTTPException(status_code=http_status.HTTP_400_BAD_REQUEST, detail=msg)
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=msg)
 
         order = db.query(OutboundOrder).filter(OutboundOrder.id == order_id).first()
 
@@ -491,7 +493,7 @@ async def cancel_outbound_order(
         # 权限检查
         if not PermissionService.check_permission(current_user.id, "outbound:cancel", db):
             logger.warning(f"无权限作废出库单 | 用户ID: {current_user.id}")
-            raise HTTPException(status_code=http_status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
 
         success, msg = OutboundService.cancel_outbound_order(
             outbound_order_id=order_id,
@@ -501,7 +503,7 @@ async def cancel_outbound_order(
         )
 
         if not success:
-            raise HTTPException(status_code=http_status.HTTP_400_BAD_REQUEST, detail=msg)
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=msg)
 
         order = db.query(OutboundOrder).filter(OutboundOrder.id == order_id).first()
 
@@ -531,7 +533,7 @@ async def submit_outbound_order(
     """
     try:
         if not PermissionService.check_permission(current_user.id, "outbound:create", db):
-            raise HTTPException(status_code=http_status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
 
         success, msg = OutboundService.submit_outbound_order(
             outbound_order_id=order_id,
@@ -540,7 +542,7 @@ async def submit_outbound_order(
         )
 
         if not success:
-            raise HTTPException(status_code=http_status.HTTP_400_BAD_REQUEST, detail=msg)
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=msg)
 
         order = db.query(OutboundOrder).filter(OutboundOrder.id == order_id).first()
 
@@ -557,11 +559,8 @@ async def submit_outbound_order(
         raise HTTPException(status_code=500, detail=f"提交审核失败: {str(e)}")
 
 
-# ============================================================================
-# 拣货单/PDA接口
-# ============================================================================
 
-@router.get("/picking/orders", summary="获取待拣货出库单")
+
 async def get_picking_orders(
     page: int = Query(1, ge=1, description="页码"),
     page_size: int = Query(20, ge=1, le=100, description="每页数量"),
@@ -575,7 +574,7 @@ async def get_picking_orders(
     """
     try:
         if not PermissionService.check_permission(current_user.id, "outbound:create", db):
-            raise HTTPException(status_code=http_status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
 
         query = db.query(OutboundOrder).filter(
             OutboundOrder.status.in_(["approved", "out_of_stock"])
@@ -616,7 +615,7 @@ async def verify_picking_item(
     """
     try:
         if not PermissionService.check_permission(current_user.id, "outbound:create", db):
-            raise HTTPException(status_code=http_status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
 
         order = db.query(OutboundOrder).filter(OutboundOrder.id == order_id).first()
         if not order:
@@ -676,7 +675,7 @@ async def complete_picking(
     """
     try:
         if not PermissionService.check_permission(current_user.id, "outbound:create", db):
-            raise HTTPException(status_code=http_status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
 
         order = db.query(OutboundOrder).filter(OutboundOrder.id == order_id).first()
         if not order:
@@ -707,6 +706,48 @@ async def complete_picking(
 
 
 # ============================================================================
+# 拣货路径接口
+# ============================================================================
+
+@router.get("/picking/{order_id}/pick-path", summary="获取拣货路径")
+async def get_pick_path(
+    order_id: int = Path(..., description="出库单ID"),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    按最优顺序返回拣货项列表（按库位编码排序，同巷道连续拣货）。
+
+    权限要求：outbound:create
+    """
+    try:
+        if not PermissionService.check_permission(current_user.id, "outbound:create", db):
+            raise HTTPException(status_code=403, detail="无权限执行此操作")
+
+        order = db.query(OutboundOrder).filter(OutboundOrder.id == order_id).first()
+        if not order:
+            raise HTTPException(status_code=404, detail="出库单不存在")
+
+        pick_path = OutboundService.generate_pick_path(order_id, db)
+
+        return APIResponse(
+            code=0,
+            message="获取拣货路径成功",
+            data={
+                "order_id": order_id,
+                "outbound_no": order.outbound_no,
+                "items": pick_path
+            }
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"获取拣货路径异常 | 出库单ID: {order_id} | 错误: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"获取拣货路径失败: {str(e)}")
+
+
+# ============================================================================
 # NC6.5同步接口
 # ============================================================================
 
@@ -724,12 +765,12 @@ async def sync_outbound_to_nc(
     try:
         # 权限检查
         if not PermissionService.check_role(current_user.id, "warehouse_manager", db) and current_user.role != "super_admin":
-            raise HTTPException(status_code=http_status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
 
         success, msg = NcSyncService.sync_outbound_to_nc(order_id, db)
 
         if not success:
-            raise HTTPException(status_code=http_status.HTTP_400_BAD_REQUEST, detail=msg)
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=msg)
 
         order = db.query(OutboundOrder).filter(OutboundOrder.id == order_id).first()
 
@@ -761,7 +802,7 @@ async def get_outbound_history(
     try:
         # 权限检查
         if not PermissionService.check_permission(current_user.id, "outbound:view", db):
-            raise HTTPException(status_code=http_status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
 
         logs, total = OperationLog.get_logs(
             action="create_outbound_order",
@@ -788,3 +829,287 @@ async def get_outbound_history(
     except Exception as e:
         logger.error(f"获取出库单操作历史异常 | 错误: {str(e)}")
         raise HTTPException(status_code=500, detail=f"获取出库单操作历史失败: {str(e)}")
+
+
+# ============================================================================
+# 快捷领料接口
+# ============================================================================
+
+class QuickRequisitionItem(BaseModel):
+    """快捷领料明细"""
+    material_id: int = Field(..., description="物料ID")
+    quantity: float = Field(..., gt=0, description="数量")
+    location_id: Optional[int] = Field(None, description="库位ID")
+
+
+class QuickRequisitionRequest(BaseModel):
+    """快捷领料请求"""
+    items: List[QuickRequisitionItem] = Field(..., description="领用物料列表（至少1项）")
+    reason: Optional[str] = Field(None, max_length=200, description="领用原因")
+    recipient_name: Optional[str] = Field(None, max_length=50, description="领用人")
+    recipient_department: Optional[str] = Field(None, max_length=50, description="领用部门")
+
+
+@router.get("/frequent-materials", summary="获取常用物料列表")
+async def get_frequent_materials(
+    limit: int = Query(20, ge=1, le=100, description="返回数量"),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    统计当前用户领用频率最高的物料。
+    按领用次数降序排列，返回含最近一次领用数量。
+    """
+    try:
+        if not PermissionService.check_permission(current_user.id, "outbound:view", db):
+            raise HTTPException(status_code=403, detail="无权限执行此操作")
+
+        from sqlalchemy import func
+
+        items = (
+            db.query(
+                OutboundOrderItem.material_id,
+                func.count(OutboundOrderItem.id).label("use_count"),
+                func.sum(OutboundOrderItem.quantity).label("total_qty")
+            )
+            .join(OutboundOrder, OutboundOrder.id == OutboundOrderItem.order_id)
+            .filter(
+                OutboundOrder.outbound_type == "requisition",
+                OutboundOrder.warehouse_manager_id == current_user.id
+            )
+            .group_by(OutboundOrderItem.material_id)
+            .order_by(func.count(OutboundOrderItem.id).desc())
+            .limit(limit)
+            .all()
+        )
+
+        result = []
+        for item in items:
+            mat = db.query(Material).filter(Material.id == item.material_id).first()
+            if mat:
+                last_order = (
+                    db.query(OutboundOrderItem.quantity)
+                    .filter(OutboundOrderItem.material_id == item.material_id)
+                    .order_by(OutboundOrderItem.id.desc())
+                    .first()
+                )
+                result.append({
+                    "material_id": mat.id,
+                    "material_code": mat.code,
+                    "material_name": mat.name,
+                    "specification": mat.specification,
+                    "unit": mat.unit,
+                    "category_name": mat.category.name if mat.category else None,
+                    "use_count": item.use_count,
+                    "total_quantity": float(item.total_qty),
+                    "last_quantity": float(last_order[0]) if last_order else 1
+                })
+
+        return APIResponse(code=0, message="获取成功", data=result)
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"获取常用物料异常 | 错误: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"获取常用物料失败: {str(e)}")
+
+
+@router.post("/quick-requisition", summary="快捷领用（一键创建+提交）")
+async def quick_requisition(
+    req: QuickRequisitionRequest,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    一步创建并提交多个领用出库单。
+    每个物料创建一个独立出库单，直接提交审核。
+    """
+    try:
+        if not PermissionService.check_permission(current_user.id, "outbound:create", db):
+            raise HTTPException(status_code=403, detail="无权限执行此操作")
+
+        created_ids = []
+        errors = []
+
+        for item in req.items:
+            try:
+                # 查物料名称（用于错误提示）
+                mat = db.query(Material).filter(Material.id == item.material_id).first()
+                mat_name = mat.name if mat else f"ID={item.material_id}"
+
+                # 未指定库位时自动推荐
+                loc_id = item.location_id
+                if loc_id is None:
+                    recs = OutboundService.get_fifo_recommendation(
+                        material_id=item.material_id,
+                        required_quantity=item.quantity,
+                        db=db
+                    )
+                    if recs:
+                        loc_id = recs[0].get("location_id") if isinstance(recs[0], dict) else recs[0].location_id if hasattr(recs[0], 'location_id') else None
+
+                if loc_id is None:
+                    errors.append({"material_id": item.material_id, "error": f"物料「{mat_name}」库存不足，无法出库"})
+                    continue
+
+                ok, msg, order = OutboundService.create_outbound_order(
+                    outbound_type="requisition",
+                    material_id=item.material_id,
+                    quantity=item.quantity,
+                    location_id=loc_id,
+                    recipient_name=req.recipient_name,
+                    recipient_department=req.recipient_department,
+                    reason=req.reason or "快捷领用",
+                    operator_id=current_user.id,
+                    save_as_draft=True,
+                    db=db
+                )
+                if ok and order:
+                    submit_ok, submit_msg = OutboundService.submit_outbound_order(
+                        order.id, current_user.id, db
+                    )
+                    if submit_ok:
+                        created_ids.append(order.id)
+                    else:
+                        errors.append({"material_id": item.material_id, "error": submit_msg})
+                else:
+                    errors.append({"material_id": item.material_id, "error": msg})
+            except Exception as e:
+                errors.append({"material_id": item.material_id, "error": str(e)})
+
+        return APIResponse(
+            code=0 if not errors else 1,
+            message=f"成功创建 {len(created_ids)} 个，失败 {len(errors)} 个",
+            data={"created_ids": created_ids, "errors": errors}
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"快捷领用异常 | 错误: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"快捷领用失败: {str(e)}")
+
+
+# ============================================================================
+# 扫码领料接口
+# ============================================================================
+
+@router.get("/location-items", summary="查询库位物料清单（扫码用）")
+async def get_location_items(
+    location_code: str = Query(..., description="库位编码"),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user)
+):
+    """根据库位编码查询该库位所有物料库存"""
+    if not PermissionService.check_permission(current_user.id, "inventory:view", db):
+        raise HTTPException(status_code=403, detail="无权限")
+
+    from app.models import Location, Inventory
+
+    location = db.query(Location).filter(Location.code == location_code).first()
+    if not location:
+        raise HTTPException(status_code=404, detail="库位不存在")
+
+    inventories = db.query(Inventory).filter(
+        Inventory.location_id == location.id,
+        Inventory.quantity > 0
+    ).all()
+
+    items = []
+    for inv in inventories:
+        items.append({
+            "material_id": inv.material_id,
+            "material_code": inv.material.code if inv.material else None,
+            "material_name": inv.material.name if inv.material else None,
+            "specification": inv.material.specification if inv.material else None,
+            "unit": inv.material.unit if inv.material else None,
+            "quantity": float(inv.quantity),
+        })
+
+    return APIResponse(code=0, message="查询成功", data={
+        "location_id": location.id,
+        "location_code": location.code,
+        "warehouse_name": location.warehouse.name if location.warehouse else None,
+        "shelf_code": location.shelf.code if location.shelf else None,
+        "level": location.level,
+        "position": location.position,
+        "items": items,
+        "total_items": len(items)
+    })
+
+
+# ============================================================================
+# 事后审批接口
+# ============================================================================
+
+class PostApprovalRequest(BaseModel):
+    """事后审批请求"""
+    action: str = Field(..., pattern="^(acknowledge)$", description="审批动作")
+    comment: Optional[str] = Field(None, description="审批意见", max_length=500)
+
+
+@router.get("/post-approval-list", summary="获取待事后审批列表")
+async def get_post_approval_list(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user)
+):
+    """获取紧急领料出库后需要领导悉知的订单列表"""
+    query = db.query(OutboundOrder).filter(
+        OutboundOrder.needs_post_approval == True,
+        OutboundOrder.post_approver_id.is_(None)
+    )
+    total = query.count()
+    orders = query.order_by(OutboundOrder.created_at.desc()).offset(
+        (page - 1) * page_size
+    ).limit(page_size).all()
+
+    return APIResponse(
+        code=0, message="获取成功",
+        data={
+            "list": [OutboundService.format_outbound_order(o) for o in orders],
+            "total": total, "page": page, "page_size": page_size
+        }
+    )
+
+
+@router.post("/orders/{order_id}/post-approve", summary="领导悉知紧急出库")
+async def post_approve_order(
+    order_id: int,
+    req: PostApprovalRequest,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user)
+):
+    """领导确认已知悉紧急领料出库单"""
+    order = db.query(OutboundOrder).filter(OutboundOrder.id == order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="出库单不存在")
+    if not order.needs_post_approval:
+        raise HTTPException(status_code=400, detail="该出库单不需要事后审批")
+    if order.post_approver_id is not None:
+        raise HTTPException(status_code=400, detail="该出库单已完成事后审批")
+
+    order.post_approver_id = current_user.id
+    order.post_approved_at = datetime.now()
+    order.post_approval_comment = req.comment or '已悉知'
+    order.needs_post_approval = False
+    db.commit()
+
+    logger.info(f"领导已悉知紧急出库 | 单号: {order.outbound_no} | 领导: {current_user.username}")
+
+    # 通知操作人领导已知悉
+    try:
+        from app.models.user import Notification
+        notif = Notification(
+            user_id=order.warehouse_manager_id,
+            title="紧急出库已悉知",
+            content=f"紧急出库单 {order.outbound_no} 已被 {current_user.real_name or current_user.username} 确认悉知",
+            related_type="outbound", related_id=order.id)
+        db.add(notif)
+        db.commit()
+    except Exception:
+        pass
+
+    return APIResponse(code=0, message="已知悉", data=OutboundService.format_outbound_order(order))
+

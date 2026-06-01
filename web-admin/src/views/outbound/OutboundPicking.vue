@@ -66,6 +66,15 @@
         </el-descriptions>
       </div>
 
+      <el-alert
+        v-if="pickPath.length > 0"
+        :title="`共 ${pickPath.length} 项，按库位顺序拣货：${pickPath[0]?.location_code || ''} → ${pickPath[pickPath.length-1]?.location_code || ''}`"
+        type="info"
+        show-icon
+        :closable="false"
+        class="pick-path-alert"
+      />
+
       <div v-if="lastVerifyResult" class="verify-result" :class="lastVerifyResult.matched ? 'success' : 'error'">
         <template v-if="lastVerifyResult.matched">
           <el-icon color="#67C23A"><CircleCheck /></el-icon>
@@ -78,8 +87,17 @@
       </div>
 
       <el-table :data="orderItems" border stripe max-height="400">
-        <el-table-column type="index" label="序号" width="60" />
+        <el-table-column label="拣货顺序" width="80">
+          <template #default="{ row }">
+            <el-tag size="small" type="primary" effect="plain" round>{{ row.pick_sequence || '-' }}</el-tag>
+          </template>
+        </el-table-column>
         <el-table-column prop="material_name" label="物料名称" min-width="150" />
+        <el-table-column prop="location_code" label="库位" width="110">
+          <template #default="{ row }">
+            <span class="location-code">{{ row.location_code || '-' }}</span>
+          </template>
+        </el-table-column>
         <el-table-column label="编码" width="120">
           <template #default="{ row }">{{ row.material_code || '-' }}</template>
         </el-table-column>
@@ -112,6 +130,7 @@ export default {
     const scanCode = ref("");
     const lastVerifyResult = ref(null);
     const completing = ref(false);
+    const pickPath = ref([]);
 
     const getTypeName = (type) => {
       const map = {
@@ -158,6 +177,33 @@ export default {
             location_id: detail.location_id,
             _verified: false,
           }];
+        }
+        // 加载拣货路径
+        try {
+          const ppRes = await outboundAPI.getPickPath(order.id);
+          const ppData = ppRes.data || ppRes;
+          const ppItems = ppData.items || [];
+          pickPath.value = ppItems;
+          // 按拣货顺序排列 orderItems
+          if (ppItems.length > 0) {
+            const seqMap = {};
+            ppItems.forEach((p, idx) => {
+              const key = p.material_id + '-' + (p.location_id || '');
+              seqMap[key] = { sequence: idx + 1, location_code: p.location_code };
+            });
+            orderItems.value = orderItems.value.map(item => {
+              const key = item.material_id + '-' + (item.location_id || '');
+              const match = seqMap[key];
+              return {
+                ...item,
+                pick_sequence: match ? match.sequence : 99,
+                location_code: match ? match.location_code : item.location_code
+              };
+            });
+            orderItems.value.sort((a, b) => (a.pick_sequence || 99) - (b.pick_sequence || 99));
+          }
+        } catch (ppErr) {
+          console.warn('加载拣货路径失败，使用默认顺序', ppErr);
         }
       } catch (e) {
         ElMessage.error("获取出库单详情失败");
@@ -227,6 +273,7 @@ export default {
       scanCode,
       lastVerifyResult,
       completing,
+      pickPath,
       getTypeName,
       loadOrders,
       selectOrder,
@@ -299,5 +346,13 @@ export default {
 .verify-result.error {
   background: #fef0f0;
   color: #f56c6c;
+}
+.pick-path-alert {
+  margin-bottom: 12px;
+}
+.location-code {
+  font-family: 'Courier New', monospace;
+  font-weight: 600;
+  color: #409eff;
 }
 </style>

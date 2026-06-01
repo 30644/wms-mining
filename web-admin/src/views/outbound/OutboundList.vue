@@ -15,11 +15,12 @@
         </div>
       </template>
       <el-form :inline="true" :model="searchForm" class="search-form">
-        <el-form-item label="出库单号">
+        <el-form-item label="关键词">
           <el-input
-            v-model="searchForm.order_no"
-            placeholder="请输入单号"
+            v-model="searchForm.keyword"
+            placeholder="单号/物料名称/领用人"
             clearable
+            @keyup.enter="loadData"
           />
         </el-form-item>
         <el-form-item label="出库类型">
@@ -27,8 +28,6 @@
             v-model="searchForm.outbound_type"
             placeholder="请选择"
             clearable
-            @change="loadData"
-            style="width: 150px"
           >
             <el-option label="物资领用" value="requisition" />
             <el-option label="维修出库" value="maintenance" />
@@ -38,7 +37,7 @@
           </el-select>
         </el-form-item>
         <el-form-item label="状态">
-          <el-select v-model="searchForm.status" placeholder="请选择" clearable @change="loadData" style="width: 150px">
+          <el-select v-model="searchForm.status" placeholder="请选择" clearable>
             <el-option label="草稿" value="draft" />
             <el-option label="待审核" value="pending_approval" />
             <el-option label="已批准" value="approved" />
@@ -236,7 +235,7 @@ export default {
     const tableRef = ref(null);
     const selectedIds = ref([]);
     const searchForm = reactive({
-      order_no: "",
+      keyword: "",
       outbound_type: "",
       status: "",
       dateRange: null,
@@ -301,7 +300,7 @@ export default {
           page: pagination.page,
           page_size: pagination.pageSize,
         };
-        if (searchForm.order_no) params.order_no = searchForm.order_no;
+        if (searchForm.keyword) params.keyword = searchForm.keyword;
         if (searchForm.outbound_type) params.outbound_type = searchForm.outbound_type;
         if (searchForm.status) params.status = searchForm.status;
         if (searchForm.dateRange) {
@@ -439,7 +438,7 @@ export default {
 
     const handleReset = () => {
       Object.assign(searchForm, {
-        order_no: "",
+        keyword: "",
         outbound_type: "",
         status: "",
         dateRange: null,

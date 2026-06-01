@@ -8,6 +8,12 @@
             <span class="header-title">{{ warehouseName }} — 库位管理</span>
           </div>
           <el-button type="primary" @click="handleAdd">新增库位</el-button>
+          <el-button @click="handleBatchQRCode" :disabled="!selectedLocations.length">批量二维码</el-button>
+          <div class="auto-refresh">
+            <el-switch v-model="autoRefresh" size="small" @change="toggleAutoRefresh" />
+            <el-input-number v-model="refreshInterval" :min="5" :max="300" :step="5" size="small" style="width:90px;margin-left:8px" :disabled="!autoRefresh" @change="startAutoRefresh" />
+            <span style="margin-left:4px;font-size:12px;color:#909399">秒刷新</span>
+          </div>
         </div>
       </template>
 
@@ -28,7 +34,8 @@
       </el-row>
 
       <!-- 库位列表 -->
-      <el-table :data="locationList" v-loading="loading" border stripe row-key="id" @expand-change="handleExpandChange">
+      <el-table :data="locationList" v-loading="loading" border stripe row-key="id" @selection-change="handleSelectionChange" @expand-change="handleExpandChange">
+        <el-table-column type="selection" width="44" align="center" />
         <el-table-column type="index" label="序号" width="55" />
         <el-table-column prop="code" label="库位编码" width="130" sortable />
         <el-table-column label="货架" width="100">
@@ -150,11 +157,11 @@
 </template>
 
 <script>
-import { ref, reactive, computed, onMounted } from "vue"
+import { ref, reactive, computed, onMounted, onBeforeUnmount } from "vue"
 import { useRouter, useRoute } from "vue-router"
 import { ElMessage, ElMessageBox } from "element-plus"
 import { ArrowLeft } from "@element-plus/icons-vue"
-import { warehouseAPI } from "@/api/services"
+import { warehouseAPI, qrcodeAPI } from "@/api/services"
 
 export default {
   name: "LocationManage",
@@ -166,11 +173,15 @@ export default {
     const warehouseName = ref("")
     const loading = ref(false)
     const locationList = ref([])
+    const selectedLocations = ref([])
     const shelfList = ref([])
     const dialogVisible = ref(false)
     const dialogTitle = ref("新增库位")
     const isEdit = ref(false)
+    const autoRefresh = ref(true)
+    const refreshInterval = ref(30)
     const formRef = ref()
+    let refreshTimer = null
 
     const form = reactive({
       id: null, code: "", shelf_id: "", level: 1, position: "A", capacity: 100, capacity_unit: "m³",
@@ -252,6 +263,31 @@ export default {
       }
     }
 
+    const handleSelectionChange = (rows) => {
+      selectedLocations.value = rows
+    }
+
+    const handleBatchQRCode = async () => {
+      if (!selectedLocations.value.length) {
+        ElMessage.warning('请先选中库位')
+        return
+      }
+      try {
+        const texts = selectedLocations.value.map(r => r.code)
+        const res = await qrcodeAPI.printSheet({ texts })
+        const blob = new Blob([res], { type: 'application/pdf' })
+        const url = window.URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = '库位二维码打印页.pdf'
+        link.click()
+        window.URL.revokeObjectURL(url)
+        ElMessage.success('二维码打印页已生成')
+      } catch (error) {
+        ElMessage.error('生成二维码失败')
+      }
+    }
+
     const handleBack = () => router.push("/warehouse/list")
 
     const handleAdd = () => {
@@ -310,11 +346,28 @@ export default {
       }
     }
 
+    const startAutoRefresh = () => {
+      stopAutoRefresh()
+      if (autoRefresh.value && refreshInterval.value > 0) {
+        refreshTimer = setInterval(loadLocations, refreshInterval.value * 1000)
+      }
+    }
+    const stopAutoRefresh = () => {
+      if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null }
+    }
+    const toggleAutoRefresh = (val) => {
+      autoRefresh.value = val
+      if (val) startAutoRefresh()
+      else stopAutoRefresh()
+    }
+
     onMounted(() => {
       loadWarehouse()
       loadLocations()
       loadShelves()
+      startAutoRefresh()
     })
+    onBeforeUnmount(() => stopAutoRefresh())
 
     return {
       ArrowLeft,
@@ -323,6 +376,8 @@ export default {
       activeCount, stockCount, avgUsageRate,
       handleBack, handleAdd, handleEdit, handleDelete,
       handleSubmit, handleExpandChange, toggleStatus,
+      selectedLocations, handleSelectionChange, handleBatchQRCode,
+      autoRefresh, refreshInterval, toggleAutoRefresh, startAutoRefresh, loadLocations,
     }
   },
 }
@@ -341,4 +396,5 @@ export default {
 .empty-tip { font-size: 13px; color: #909399; }
 .neighbor-tags { display: flex; gap: 6px; flex-wrap: wrap; }
 .form-hint { font-size: 12px; color: #909399; line-height: 1.4; margin-top: 4px; }
+.auto-refresh { display: flex; align-items: center; gap: 4px; }
 </style>

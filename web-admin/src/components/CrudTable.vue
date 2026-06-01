@@ -12,6 +12,7 @@
     </div>
 
     <!-- 表格 -->
+    <TableScrollWrapper>
     <el-table
       ref="tableRef"
       :data="data"
@@ -32,6 +33,7 @@
         <el-empty :description="emptyText" :image-size="72" />
       </template>
     </el-table>
+    </TableScrollWrapper>
 
     <!-- 分页 -->
     <div class="crud-pagination" v-if="showPagination">
@@ -51,8 +53,11 @@
 </template>
 
 <script>
+import TableScrollWrapper from '@/components/TableScrollWrapper.vue'
+
 export default {
   name: 'CrudTable',
+  components: { TableScrollWrapper },
   props: {
     data: { type: Array, default: () => [] },
     loading: { type: Boolean, default: false },

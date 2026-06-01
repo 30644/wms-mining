@@ -58,6 +58,39 @@
         </el-card>
       </div>
     </div>
+
+    <!-- 仓库分布图 -->
+    <el-card class="warehouse-dist-card">
+      <template #header>
+        <div class="card-header">
+          <span>仓库分布图</span>
+          <el-button type="primary" link @click="$router.push('/warehouse/map')">查看平面图 →</el-button>
+        </div>
+      </template>
+      <div v-if="warehouseDist.length === 0" class="empty-state">暂无仓库数据</div>
+      <div v-else class="warehouse-grid">
+        <div v-for="wh in warehouseDist" :key="wh.id" class="warehouse-item" @click="$router.push('/warehouse/map')">
+          <div class="wh-header">
+            <span class="wh-name">{{ wh.name }}</span>
+            <el-tag :type="wh.utilization > 80 ? 'danger' : wh.utilization > 50 ? 'warning' : 'success'" size="small">
+              {{ wh.utilization }}%
+            </el-tag>
+          </div>
+          <div class="wh-mini-grid">
+            <div
+              v-for="(cell, ci) in wh.cells"
+              :key="ci"
+              :class="['wh-cell', cellStatus(cell)]"
+              :title="cell.code || '空位'"
+            />
+          </div>
+          <div class="wh-footer">
+            <span>{{ wh.locationCount }} 库位</span>
+            <span>{{ wh.freeCount }} 空闲</span>
+          </div>
+        </div>
+      </div>
+    </el-card>
   </div>
 </template>
 
@@ -68,7 +101,7 @@ import {
   Box, ShoppingCart, Top, Bottom, Warning, Clock, ArrowRight,
   Edit, Document, Search, Folder, DataLine, Goods,
 } from "@element-plus/icons-vue";
-import { approvalAPI, inboundAPI, inventoryAlertAPI } from "@/api/services";
+import { approvalAPI, inboundAPI, inventoryAlertAPI, warehouseAPI } from "@/api/services";
 
 export default {
   name: "Dashboard",
@@ -145,6 +178,59 @@ export default {
       }
     };
 
+    // 仓库分布
+    const warehouseDist = ref([]);
+
+    const cellStatus = (cell) => {
+      if (!cell.active) return 'off'
+      if (cell.usage >= 80) return 'full'
+      if (cell.usage >= 20) return 'partial'
+      return 'free'
+    }
+
+    const fetchWarehouseDist = async () => {
+      try {
+        const whRes = await warehouseAPI.list();
+        const warehouses = whRes.data?.list || [];
+        const dist = [];
+        for (const wh of warehouses) {
+          try {
+            const locRes = await warehouseAPI.getLocations(wh.id);
+            const locs = (locRes.data?.list || []).map(l => ({
+              ...l,
+              usage: l.capacity > 0 ? Math.round((l.used_space || 0) / l.capacity * 100) : 0,
+            }));
+            const totalCap = locs.reduce((s, l) => s + (l.capacity || 0), 0);
+            const totalUsed = locs.reduce((s, l) => s + (l.used_space || 0), 0);
+            const utilization = totalCap > 0 ? Math.round(totalUsed / totalCap * 100) : 0;
+            const freeCount = locs.filter(l => l.is_active !== false && (l.usage < 20)).length;
+            dist.push({
+              id: wh.id,
+              name: wh.name || wh.warehouse_name,
+              utilization,
+              locationCount: locs.length,
+              freeCount,
+              cells: locs.map(l => ({
+                code: l.code,
+                active: l.is_active !== false,
+                usage: l.usage,
+              })),
+            });
+          } catch (e) {
+            dist.push({
+              id: wh.id,
+              name: wh.name || wh.warehouse_name,
+              utilization: 0,
+              locationCount: 0,
+              freeCount: 0,
+              cells: [],
+            });
+          }
+        }
+        warehouseDist.value = dist;
+      } catch (e) { /* ignore */ }
+    };
+
     const fetchPending = async () => {
       const items = [];
       try {
@@ -170,6 +256,7 @@ export default {
       timer = setInterval(updateTime, 1000);
       fetchStats();
       fetchPending();
+      fetchWarehouseDist();
     });
 
     onBeforeUnmount(() => { if (timer) clearInterval(timer); });
@@ -177,6 +264,7 @@ export default {
     return {
       userName, greeting, currentDate, currentTime,
       stats, quickActions, pendingItems, pendingCount,
+      warehouseDist, cellStatus,
     };
   },
 };
@@ -280,6 +368,41 @@ export default {
 .pending-text { flex: 1; font-size: 14px; color: #1e293b; }
 .pending-arrow { color: #94a3b8; font-size: 14px; }
 .empty-state { padding: 32px 0; text-align: center; color: #94a3b8; font-size: 15px; }
+
+/* 仓库分布图 */
+.warehouse-dist-card { margin-top: 16px; }
+.warehouse-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+.warehouse-item {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 16px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.warehouse-item:hover { border-color: #93c5fd; background: #eff6ff; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
+.wh-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.wh-name { font-size: 15px; font-weight: 600; color: #1e293b; }
+.wh-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.wh-cell {
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background: #e2e8f0;
+}
+.wh-cell.free { background: #67c23a; }
+.wh-cell.partial { background: #e6a23c; }
+.wh-cell.full { background: #f56c6c; }
+.wh-cell.off { background: #c0c4cc; }
+.wh-footer { display: flex; gap: 16px; font-size: 12px; color: #94a3b8; }
 
 @media (max-width: 900px) {
   .stats-grid { grid-template-columns: repeat(2, 1fr); }

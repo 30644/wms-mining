@@ -9,7 +9,7 @@
 
       <el-form :inline="true" class="search-form">
         <el-form-item label="分析周期">
-          <el-select v-model="periodDays" @change="loadData" style="width:150px">
+          <el-select v-model="periodDays" @change="loadData">
             <el-option :value="30" label="近30天" />
             <el-option :value="60" label="近60天" />
             <el-option :value="90" label="近90天" />

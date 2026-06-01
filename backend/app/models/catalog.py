@@ -26,6 +26,7 @@ class Material(Base):
     specification = Column(String(100))
     model = Column(String(100))
     unit = Column(String(20), nullable=False, default='piece')
+    unit_price = Column(DECIMAL(12, 2), default=0.00, comment='参考单价')
     description = Column(Text)
     safety_stock = Column(DECIMAL(12, 2), default=0.00)
     warning_threshold = Column(DECIMAL(12, 2), default=0.00)

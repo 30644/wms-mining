@@ -102,3 +102,15 @@ class SlowMovingService:
         result.sort(key=lambda x: x["days_since_last_outbound"], reverse=True)
         return result
 
+    @staticmethod
+    def generate_alerts(
+        db: Session = None,
+        days: int = 90,
+    ) -> int:
+        """生成呆滞物料预警，返回预警条数"""
+        items = SlowMovingService.get_slow_moving(db=db, days=days)
+        count = len(items)
+        logger.info(f"生成呆滞物料预警 {count} 条，阈值={days}天")
+        return count
+
+

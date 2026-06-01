@@ -1,0 +1,81 @@
+/* 数据大屏深色主题 */
+html.dark-theme {
+  --bg: #0a1628;
+  --bg-card: rgba(255, 255, 255, 0.04);
+  --text-primary: #e0e6ed;
+  --text-secondary: #909399;
+  --border: rgba(64, 158, 255, 0.15);
+}
+
+html.dark-theme body {
+  background: #0a1628;
+  color: #e0e6ed;
+}
+
+html.dark-theme .el-card {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(64, 158, 255, 0.15);
+  color: #e0e6ed;
+}
+
+html.dark-theme .el-card__header {
+  border-bottom-color: rgba(255, 255, 255, 0.06);
+  color: #e0e6ed;
+}
+
+html.dark-theme .el-card__body {
+  color: #e0e6ed;
+}
+
+html.dark-theme .el-table {
+  --el-table-bg-color: transparent;
+  --el-table-tr-bg-color: transparent;
+  --el-table-header-bg-color: rgba(255, 255, 255, 0.04);
+  --el-table-border-color: rgba(255, 255, 255, 0.08);
+  --el-table-text-color: #e0e6ed;
+  --el-table-header-text-color: #909399;
+}
+
+html.dark-theme .el-table th.el-table__cell {
+  background-color: rgba(255, 255, 255, 0.04);
+}
+
+html.dark-theme .el-table tr {
+  background-color: transparent;
+}
+
+html.dark-theme .el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell {
+  background-color: rgba(255, 255, 255, 0.02);
+}
+
+html.dark-theme .el-pagination {
+  color: #e0e6ed;
+}
+
+html.dark-theme .el-pagination .el-pager li {
+  color: #e0e6ed;
+}
+
+html.dark-theme .el-menu {
+  background-color: rgba(10, 22, 40, 0.95);
+  border-right-color: rgba(255, 255, 255, 0.08);
+}
+
+html.dark-theme .el-menu-item {
+  color: #909399;
+}
+
+html.dark-theme .el-menu-item.is-active {
+  color: #409eff;
+}
+
+html.dark-theme .el-input__inner {
+  background-color: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #e0e6ed;
+}
+
+html.dark-theme .el-select .el-input__inner {
+  background-color: rgba(255, 255, 255, 0.06);
+  color: #e0e6ed;
+}

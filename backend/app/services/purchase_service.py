@@ -321,8 +321,8 @@ class PurchaseService:
             technical_roles = ('technical_officer', 'receiving_inspector')
             # 审核员
             approver_roles = ('approver', 'department_leader')
-            # 仓库领导可以看到所有待审批
-            manager_roles = ('warehouse_manager',)
+            # 管理员/库管领导可以看到所有待审批
+            manager_roles = ('warehouse_manager', 'super_admin', 'admin', 'warehouse_operator')
 
             statuses = []
             if role in role_status_map:
@@ -333,6 +333,8 @@ class PurchaseService:
                 statuses.append('pending_auditor')
             elif role in manager_roles:
                 statuses = ['pending_team_leader', 'pending_technical', 'pending_auditor']
+            elif role == 'procurement_officer':
+                statuses.append('pending_team_leader')
             else:
                 return []
 

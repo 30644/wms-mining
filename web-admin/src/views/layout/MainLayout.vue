@@ -63,6 +63,11 @@
         </div>
 
         <div class="header-right">
+          <!-- 通知铃铛 -->
+          <el-badge :value="unreadCount" :hidden="!unreadCount" :max="99" class="bell-badge">
+            <el-icon :size="20" class="bell-icon" @click="$router.push('/system/notifications')"><Bell /></el-icon>
+          </el-badge>
+
           <!-- 用户 -->
           <el-dropdown @command="handleCommand">
             <div class="user-info">
@@ -94,16 +99,17 @@
 </template>
 
 <script>
-import { computed, ref } from "vue";
+import { computed, ref, onMounted, onBeforeUnmount } from "vue";
 import { useStore } from "@/stores";
 import { useRouter, useRoute } from "vue-router";
 import {
   Fold, Expand, ArrowDown, User, Setting, SwitchButton,
   Box, OfficeBuilding, Goods, Bottom, Top, ShoppingCart,
   Document, Switch, Delete, RefreshLeft, DataAnalysis,
-  Connection, HomeFilled, EditPen, CircleCheck,
+  Connection, HomeFilled, EditPen, CircleCheck, Bell, Tools,
 } from "@element-plus/icons-vue";
 import { filterMenusByRole, MENU_CONFIG } from "@/config/permissions";
+import { notificationAPI } from "@/api/services";
 
 export default {
   name: "MainLayout",
@@ -111,13 +117,22 @@ export default {
     Fold, Expand, ArrowDown, User, Setting, SwitchButton,
     Box, OfficeBuilding, Goods, Bottom, Top, ShoppingCart,
     Document, Switch, Delete, RefreshLeft, DataAnalysis,
-    Connection, HomeFilled, EditPen, CircleCheck,
+    Connection, HomeFilled, EditPen, CircleCheck, Bell, Tools,
   },
   setup() {
     const store = useStore();
     const router = useRouter();
     const route = useRoute();
     const isCollapse = ref(false);
+    const unreadCount = ref(0);
+    let pollTimer = null;
+
+    const fetchUnreadCount = async () => {
+      try {
+        const res = await notificationAPI.unreadCount();
+        unreadCount.value = res.data?.count || 0;
+      } catch (e) { /* silent */ }
+    };
 
     const userName = computed(() => store.userName);
     const userRole = computed(() => store.userRole);
@@ -131,8 +146,16 @@ export default {
       else if (cmd === "settings") router.push("/system/user");
     };
 
+    onMounted(() => {
+      fetchUnreadCount();
+      pollTimer = setInterval(fetchUnreadCount, 60000);
+    });
+    onBeforeUnmount(() => {
+      if (pollTimer) clearInterval(pollTimer);
+    });
+
     return {
-      isCollapse, userName, userRole,
+      isCollapse, unreadCount, userName, userRole,
       filteredMenus, currentRoute, activeMenu,
       handleCommand,
     };
@@ -254,6 +277,9 @@ export default {
 .collapse-btn:hover { color: var(--primary); background: #f1f5f9; }
 
 .header-right { display: flex; align-items: center; gap: 16px; }
+.bell-badge { cursor: pointer; }
+.bell-icon { color: #606266; transition: color 0.2s; }
+.bell-icon:hover { color: #409eff; }
 
 .user-info {
   display: flex;

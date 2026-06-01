@@ -1,16 +1,12 @@
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { authAPI } from '@/api/services'
+import safeStorage from '@/utils/safeStorage'
 
 export function usePasswordConfirm() {
   const confirmWithPassword = async (actionDescription) => {
-    const raw = localStorage.getItem('wms_user')
-    if (!raw) return true
-    try {
-      const user = JSON.parse(raw)
-      if (user.role !== 'super_admin') return true
-    } catch {
-      return true
-    }
+    const user = safeStorage.getJSON('wms_user')
+    if (!user) return true
+    if (user.role !== 'super_admin') return true
 
     try {
       const { value: password } = await ElMessageBox.prompt(

@@ -148,9 +148,9 @@ class InboundImportService:
         if not success:
             return {"success": False, "error": msg}
 
-        # 设置状态为 pending_review（待审核），而非默认的 draft
+        # 设置状态为 pending_review（等待到货确认），而非默认的 draft
         if order and order.status == 'draft':
-            order.status = 'pending_review'
+            order.status = 'pending_arrival'
 
         db.commit()
 

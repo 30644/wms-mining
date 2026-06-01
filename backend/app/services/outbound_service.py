@@ -240,6 +240,7 @@ class OutboundService:
         recipient_department: Optional[str] = None,
         items: Optional[List[Dict]] = None,
         save_as_draft: bool = False,
+        needs_post_approval: bool = False,
         db: Session = None
     ) -> Tuple[bool, str, Optional[OutboundOrder]]:
         """
@@ -284,13 +285,13 @@ class OutboundService:
                 logger.warning(f"创建出库单失败: 操作人不存在 | 操作人ID: {operator_id}")
                 return False, "操作人不存在", None
 
-            # 领用出库需要关联申请单
+            # 领用出库需要关联申请单（紧急领料跳过审批状态校验）
             if outbound_type == 'requisition' and request_id:
                 request = db.query(Request).filter(Request.id == request_id).first()
                 if not request:
                     logger.warning(f"创建出库单失败: 申请单不存在 | 申请单ID: {request_id}")
                     return False, "申请单不存在", None
-                if request.status != 'approved':
+                if not needs_post_approval and request.status != 'approved':
                     logger.warning(f"创建出库单失败: 申请单未批准 | 申请单ID: {request_id} | 状态: {request.status}")
                     return False, f"申请单未批准（当前状态: {request.status}）", None
 
@@ -318,6 +319,14 @@ class OutboundService:
             outbound_no = OutboundService.generate_outbound_no(outbound_type, db)
 
             # 创建出库单（订单级字段用第一个明细的数据填充）
+            # 紧急领料：直接 out_of_stock，标记 needs_post_approval
+            if needs_post_approval:
+                order_status = 'out_of_stock'
+            elif outbound_type == 'requisition':
+                order_status = 'draft' if save_as_draft else 'pending_approval'
+            else:
+                order_status = 'out_of_stock'
+
             outbound_order = OutboundOrder(
                 outbound_no=outbound_no,
                 outbound_type=outbound_type,
@@ -330,8 +339,9 @@ class OutboundService:
                 reason=reason,
                 recipient_name=recipient_name,
                 recipient_department=recipient_department,
-                status=('draft' if save_as_draft else 'pending_approval') if outbound_type == 'requisition' else 'out_of_stock',
-                created_at=datetime.utcnow()
+                status=order_status,
+                needs_post_approval=needs_post_approval,
+                created_at=datetime.now()
             )
 
             db.add(outbound_order)
@@ -348,8 +358,8 @@ class OutboundService:
                 )
                 db.add(outbound_item)
 
-            # 如果是自动出库类型（维修、调拨、盘亏），立即更新库存
-            if outbound_type in ['maintenance', 'transfer_out', 'inventory_loss']:
+            # 如果是自动出库类型（维修、调拨、盘亏）或紧急领料，立即更新库存
+            if outbound_type in ['maintenance', 'transfer_out', 'inventory_loss'] or needs_post_approval:
                 success, msg = OutboundService.update_inventory_on_outbound(
                     outbound_order.id,
                     db
@@ -545,6 +555,60 @@ class OutboundService:
             return False, f"执行出库失败: {str(e)}"
 
     @staticmethod
+    def post_approve_outbound_order(
+        outbound_order_id: int,
+        approver_id: int,
+        action: str,
+        comment: Optional[str] = None,
+        db: Session = None
+    ) -> Tuple[bool, str]:
+        """
+        事后审批紧急出库单
+
+        参数：
+        - outbound_order_id: 出库单ID
+        - approver_id: 审批人ID
+        - action: approve / reject
+        - comment: 审批意见
+        - db: 数据库会话
+
+        返回：(成功标志, 消息)
+        """
+        try:
+            order = db.query(OutboundOrder).filter(OutboundOrder.id == outbound_order_id).first()
+            if not order:
+                return False, "出库单不存在"
+            if not order.needs_post_approval:
+                return False, "该出库单不需要事后审批"
+            if order.post_approved_at:
+                return False, "该出库单已完成事后审批"
+
+            order.post_approver_id = approver_id
+            order.post_approved_at = datetime.utcnow()
+            order.post_approval_comment = comment or '已悉知'
+            order.needs_post_approval = False
+            db.commit()
+
+            logger.info(f"事后审批完成 | 单号: {order.outbound_no} | 结果: {action}")
+
+            OperationLog.create_log(
+                user_id=approver_id,
+                action=f"post_approve_{action}",
+                module="outbound_management",
+                related_id=order.id,
+                related_no=order.outbound_no,
+                details={"action": action, "comment": comment},
+                db=db
+            )
+
+            return True, "事后审批完成"
+
+        except Exception as e:
+            db.rollback()
+            logger.error(f"事后审批异常 | 出库单ID: {outbound_order_id} | 错误: {str(e)}")
+            return False, f"事后审批失败: {str(e)}"
+
+    @staticmethod
     def update_inventory_on_outbound(
         outbound_order_id: int,
         db: Session = None
@@ -723,6 +787,8 @@ class OutboundService:
         start_date: Optional[datetime] = None,
         end_date: Optional[datetime] = None,
         order_no: Optional[str] = None,
+        keyword: Optional[str] = None,
+        needs_post_approval: Optional[bool] = None,
         page: int = 1,
         page_size: int = 20,
         db: Session = None
@@ -737,6 +803,7 @@ class OutboundService:
         - start_date: 开始日期
         - end_date: 结束日期
         - order_no: 出库单号（模糊搜索）
+        - needs_post_approval: 是否需要事后审批（True=查询待事后审批的紧急领料单）
         - page: 页码
         - page_size: 每页数量
         - db: 数据库会话
@@ -755,8 +822,26 @@ class OutboundService:
             if material_id:
                 query = query.filter(OutboundOrder.material_id == material_id)
 
+            if needs_post_approval is not None:
+                if needs_post_approval:
+                    query = query.filter(and_(
+                        OutboundOrder.needs_post_approval == True,
+                        OutboundOrder.post_approved_at == None
+                    ))
+                else:
+                    query = query.filter(OutboundOrder.needs_post_approval == False)
+
             if order_no:
                 query = query.filter(OutboundOrder.outbound_no.like(f"%{order_no}%"))
+
+            if keyword:
+                kw = f"%{keyword}%"
+                query = query.join(Material, OutboundOrder.material_id == Material.id)
+                query = query.filter(or_(
+                    OutboundOrder.outbound_no.like(kw),
+                    OutboundOrder.recipient_name.like(kw),
+                    Material.name.like(kw)
+                ))
 
             if start_date:
                 query = query.filter(OutboundOrder.created_at >= start_date)
@@ -809,6 +894,9 @@ class OutboundService:
             "request_id": order.request_id,
             "material_id": order.material_id,
             "material_name": order.material.name if order.material else None,
+            "material_code": order.material.code if order.material else None,
+            "unit": order.material.unit if order.material else None,
+            "specification": order.material.specification if order.material else None,
             "location_id": order.location_id,
             "location_code": order.location.code if order.location else None,
             "quantity": float(order.quantity),
@@ -828,5 +916,9 @@ class OutboundService:
             "nc_sync_time": order.nc_sync_time.isoformat() if order.nc_sync_time else None,
             "nc_order_no": order.nc_order_no,
             "outbound_items": outbound_items,
-            "created_at": order.created_at.isoformat() if order.created_at else None
+            "created_at": order.created_at.isoformat() if order.created_at else None,
+            "needs_post_approval": order.needs_post_approval if hasattr(order, 'needs_post_approval') else False,
+            "post_approver_id": order.post_approver_id if hasattr(order, 'post_approver_id') else None,
+            "post_approved_at": order.post_approved_at.isoformat() if hasattr(order, 'post_approved_at') and order.post_approved_at else None,
+            "post_approval_comment": order.post_approval_comment if hasattr(order, 'post_approval_comment') else None,
         }

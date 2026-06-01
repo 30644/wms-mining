@@ -39,18 +39,17 @@
           <el-form-item label="物料名称">
             <el-input v-model="searchForm.material_name" placeholder="请输入" clearable style="width:150px" />
           </el-form-item>
+          <el-form-item label="关联单号">
+            <el-input v-model="searchForm.business_no" placeholder="入库单/出库单号" clearable style="width:160px" />
+          </el-form-item>
           <el-form-item label="业务类型">
-            <el-select v-model="searchForm.business_type" placeholder="全部" clearable style="width:150px" @change="handleSearch">
-              <el-option label="采购入库" value="inbound" />
-              <el-option label="销售出库" value="outbound" />
-              <el-option label="调拨入库" value="transfer_in" />
-              <el-option label="调拨出库" value="transfer_out" />
-              <el-option label="库存调整" value="adjustment" />
-              <el-option label="盘盈入库" value="check_profit" />
-              <el-option label="盘亏出库" value="check_loss" />
-              <el-option label="报废出库" value="scrap" />
-              <el-option label="退货入库" value="return_in" />
-              <el-option label="退货出库" value="return" />
+            <el-select v-model="searchForm.business_type" placeholder="全部" clearable style="width:120px">
+              <el-option label="入库" value="inbound" />
+              <el-option label="出库" value="outbound" />
+              <el-option label="调入" value="transfer_in" />
+              <el-option label="调出" value="transfer_out" />
+              <el-option label="调整" value="adjust" />
+              <el-option label="盘点" value="check" />
             </el-select>
           </el-form-item>
           <el-form-item label="日期范围" class="date-range-item">
@@ -104,8 +103,8 @@
         <el-table-column prop="business_type" label="业务类型" width="120" align="center" sortable :filters="[
           {text:'采购入库',value:'inbound'},{text:'销售出库',value:'outbound'},
           {text:'调拨入库',value:'transfer_in'},{text:'调拨出库',value:'transfer_out'},
-          {text:'库存调整',value:'adjustment'},{text:'盘盈入库',value:'check_profit'},{text:'盘亏出库',value:'check_loss'},
-          {text:'报废出库',value:'scrap'},{text:'退货入库',value:'return_in'},{text:'退货出库',value:'return'}
+          {text:'库存调整',value:'adjustment'},{text:'盘盈入库',value:'inventory_gain'},{text:'盘亏出库',value:'inventory_loss'},
+          {text:'退货入库',value:'return_in'},{text:'退货出库',value:'return_out'},{text:'越库领用',value:'cross_docking'}
         ]" filter-placement="bottom">
           <template #default="{ row }">
             <el-tag :type="getTypeTag(row.business_type)" size="small" effect="plain" round>
@@ -217,7 +216,7 @@
 <script>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Search, List, Download, Top, Bottom, ChatDotSquare } from '@element-plus/icons-vue'
+import { List, Download, Top, Bottom, ChatDotSquare } from '@element-plus/icons-vue'
 import { inventoryLedgerAPI } from '@/api/services'
 
 export default {
@@ -231,7 +230,7 @@ export default {
     const traceData = ref({})
     const stats = reactive({ totalIn: 0, totalOut: 0, totalMaterials: 0 })
 
-    const searchForm = reactive({ material_code: '', material_name: '', business_type: '', date_range: [] })
+    const searchForm = reactive({ keyword: '', business_no: '', business_type: '', date_range: [] })
     const pagination = reactive({ page: 1, pageSize: 20, total: 0 })
 
     const formatNum = (val) => {
@@ -245,9 +244,9 @@ export default {
       const map = {
         inbound: 'success', outbound: 'warning',
         transfer_in: 'primary', transfer_out: 'info',
-        adjustment: '', check_profit: 'success', check_loss: 'danger',
-        scrap: 'danger', return_in: 'warning', return: 'warning',
-        inventory_loss: 'danger', cross_docking: 'primary'
+        adjustment: '', inventory_gain: 'success', inventory_loss: 'danger',
+        return_in: 'warning', return_out: 'warning',
+        cross_docking: 'primary', initial: 'info'
       }
       return map[type] || 'info'
     }
@@ -257,11 +256,9 @@ export default {
         inbound: '采购入库', outbound: '销售出库',
         transfer_in: '调拨入库', transfer_out: '调拨出库',
         adjustment: '库存调整',
-        check_profit: '盘盈入库', check_loss: '盘亏出库',
-        scrap: '报废出库',
-        return_in: '退货入库', return: '退货出库',
-        inventory_loss: '盘亏出库',
-        cross_docking: '越库领用'
+        inventory_gain: '盘盈入库', inventory_loss: '盘亏出库',
+        return_in: '退货入库', return_out: '退货出库',
+        cross_docking: '越库领用', initial: '期初录入'
       }
       return map[type] || type
     }
@@ -274,32 +271,39 @@ export default {
       return item.quantity_change > 0 ? 'dot-in' : (item.quantity_change < 0 ? 'dot-out' : 'dot-zero')
     }
 
-    const buildParams = () => {
-      const params = {
-        page: pagination.page,
-        page_size: pagination.pageSize
-      }
-      if (searchForm.material_code) params.material_code = searchForm.material_code
-      if (searchForm.material_name) params.material_name = searchForm.material_name
-      if (searchForm.business_type) params.ledger_type = searchForm.business_type
-      if (searchForm.date_range?.[0]) params.start_date = searchForm.date_range[0]
-      if (searchForm.date_range?.[1]) params.end_date = searchForm.date_range[1]
-      return params
-    }
-
     const loadData = async () => {
       loading.value = true
       try {
-        const res = await inventoryLedgerAPI.getLedgerList(buildParams())
+        const params = {
+          skip: (pagination.page - 1) * pagination.pageSize,
+          limit: pagination.pageSize
+        }
+        if (searchForm.keyword) params.keyword = searchForm.keyword
+        if (searchForm.business_no) params.related_doc_no = searchForm.business_no
+        if (searchForm.business_type) params.ledger_type = searchForm.business_type
+        if (searchForm.date_range?.[0]) params.start_date = searchForm.date_range[0]
+        if (searchForm.date_range?.[1]) params.end_date = searchForm.date_range[1]
+
+        const res = await inventoryLedgerAPI.getLedgerList(params)
         const data = res.data || {}
-        tableData.value = data.list || []
+        const rawList = data.list || []
+        // 映射后端字段名为前端模板所用
+        tableData.value = rawList.map(item => ({
+          ...item,
+          quantity_change: item.change_quantity,
+          quantity_before: item.before_quantity,
+          quantity_after: item.after_quantity,
+          order_no: item.business_no,
+          create_time: item.created_at,
+          specification: item.material_spec,
+          unit: item.material_unit,
+        }))
         pagination.total = data.total || 0
 
         // 统计
-        const list = data.list || []
-        stats.totalIn = list.filter(r => r.quantity_change > 0).reduce((s, r) => s + Math.abs(Number(r.quantity_change || 0)), 0)
-        stats.totalOut = list.filter(r => r.quantity_change < 0).reduce((s, r) => s + Math.abs(Number(r.quantity_change || 0)), 0)
-        stats.totalMaterials = new Set(list.map(r => r.material_code).filter(Boolean)).size
+        stats.totalIn = rawList.filter(r => r.change_quantity > 0).reduce((s, r) => s + Math.abs(Number(r.change_quantity || 0)), 0)
+        stats.totalOut = rawList.filter(r => r.change_quantity < 0).reduce((s, r) => s + Math.abs(Number(r.change_quantity || 0)), 0)
+        stats.totalMaterials = new Set(rawList.map(r => r.material_code).filter(Boolean)).size
       } catch (error) {
         console.error(error)
       } finally {
@@ -313,7 +317,7 @@ export default {
     }
 
     const handleReset = () => {
-      Object.assign(searchForm, { material_code: '', material_name: '', business_type: '', date_range: [] })
+      Object.assign(searchForm, { keyword: '', business_no: '', business_type: '', date_range: [] })
       pagination.page = 1
       loadData()
     }
@@ -324,8 +328,8 @@ export default {
         traceData.value = {
           material_code: row.material_code,
           material_name: row.material_name,
-          specification: row.specification,
-          unit: row.unit
+          specification: row.material_spec || row.specification,
+          unit: row.material_unit || row.unit
         }
         // 映射后端字段名为前端模板所用
         const rawList = res.data.list || []
@@ -348,13 +352,11 @@ export default {
 
     const handleExport = async () => {
       try {
-        const params = buildParams()
         const payload = {
-          material_id: params.material_code || undefined,
-          warehouse_id: undefined,
-          ledger_type: params.ledger_type || undefined,
-          start_date: params.start_date || undefined,
-          end_date: params.end_date || undefined,
+          keyword: searchForm.keyword || undefined,
+          ledger_type: searchForm.business_type || undefined,
+          start_date: searchForm.date_range?.[0] || undefined,
+          end_date: searchForm.date_range?.[1] || undefined,
           export_format: 'excel'
         }
         const res = await inventoryLedgerAPI.exportLedger(payload)
@@ -451,14 +453,23 @@ export default {
 .search-form {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: flex-end;
+  gap: 12px 16px;
 }
-.search-form :deep(.el-form-item) {
-  margin-bottom: 0;
-  margin-right: 16px;
+.search-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
-.date-range-item :deep(.el-form-item__content) {
-  min-width: 240px;
+.search-label {
+  font-size: 13px;
+  color: #606266;
+  font-weight: 500;
+}
+.search-actions {
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 8px;
 }
 
 /* 表格操作栏 */

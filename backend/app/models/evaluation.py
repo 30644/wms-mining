@@ -17,6 +17,6 @@ class SupplierEvaluation(Base):
     evaluation_period = Column(String(30), comment='评估周期')
     comment = Column(Text, comment='评估备注')
     evaluator_id = Column(Integer, ForeignKey('users.id'), comment='评估人ID')
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.now)
     supplier = relationship('Supplier')
     evaluator = relationship('User')

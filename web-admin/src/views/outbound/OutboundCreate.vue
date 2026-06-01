@@ -3,11 +3,23 @@
     <el-card>
       <template #header>
         <div class="card-header">
-          <span>{{ isEdit ? "编辑出库单" : "新增出库单" }}</span>
+          <span>
+            {{ isEdit ? "编辑出库单" : "新增出库单" }}
+            <el-tag v-if="emergency" type="danger" size="small" style="margin-left: 8px;">紧急领料 - 事后审批</el-tag>
+          </span>
           <div>
+            <el-switch
+              v-model="emergency"
+              active-text="紧急领料"
+              inactive-text="正常流程"
+              :active-value="true"
+              :inactive-value="false"
+              style="margin-right: 16px;"
+            />
             <el-button @click="handleBack">返回</el-button>
-            <el-button type="primary" @click="handleSave" :loading="saving">保存草稿</el-button>
-            <el-button type="success" @click="handleSubmit" :loading="submitting">提交审核</el-button>
+            <el-button v-if="!emergency" type="primary" @click="handleSave" :loading="saving">保存草稿</el-button>
+            <el-button v-if="!emergency" type="success" @click="handleSubmit" :loading="submitting">提交审核</el-button>
+            <el-button v-if="emergency" type="danger" @click="handleEmergencySubmit" :loading="submitting">确认出库（事后审批）</el-button>
           </div>
         </div>
       </template>
@@ -59,22 +71,25 @@
         <el-divider content-position="left">出库物料明细</el-divider>
 
         <div class="toolbar">
-          <span class="toolbar-tip">选择物料后，请依次选择仓库和库位</span>
+          <span class="toolbar-tip">输入关键词后按 <b>Enter</b> 搜索物料，支持名称/编码模糊匹配</span>
         </div>
         <el-table :data="form.items" border stripe>
           <el-table-column type="index" label="序号" width="55" />
-          <el-table-column label="物料" min-width="200">
+          <el-table-column label="物料" min-width="220">
             <template #default="{ row, $index }">
               <el-select
                 v-model="row.material_id"
-                placeholder="搜索物料名称或编码"
+                placeholder="输入关键词后按回车搜索"
                 style="width: 100%"
                 filterable
                 remote
-                :remote-method="(q) => searchMaterial(q, $index)"
+                :remote-method="(q) => handleQueryInput(q, $index)"
                 :loading="row._searching"
+                @keyup.enter.native="handleSearchEnter($index)"
                 @change="(v) => handleMaterialChange($index, v)"
+                @visible-change="(v) => handleVisibleChange(v, $index)"
                 clearable
+                popper-class="material-select-popper"
               >
                 <el-option
                   v-for="item in (materialOptions[$index] || materialList)"
@@ -86,11 +101,15 @@
                     <span class="mat-code">{{ item.material_code }}</span>
                     <span class="mat-name">{{ item.material_name || item.name }}</span>
                     <span class="mat-spec" v-if="item.specification">/ {{ item.specification }}</span>
+                    <span style="flex:1"></span>
+                    <span class="mat-stock" :class="{ 'mat-no-stock': (item.inventory_count || 0) === 0 }">
+                      库存: {{ item.inventory_count || 0 }}
+                    </span>
                   </div>
                 </el-option>
                 <template #empty>
-                  <span v-if="materialSearching">搜索中...</span>
-                  <span v-else>无匹配物料，请尝试其他关键词</span>
+                  <span v-if="row._searching">搜索中...</span>
+                  <span v-else>输入关键词后按 <b>Enter</b> 搜索</span>
                 </template>
               </el-select>
             </template>
@@ -211,6 +230,7 @@ export default {
     const route = useRoute()
     const formRef = ref()
     const isEdit = ref(false)
+    const emergency = ref(false)
     const saving = ref(false)
     const submitting = ref(false)
     const warehouseList = ref([])
@@ -218,7 +238,6 @@ export default {
     const materialOptions = ref({})
     const materialSearching = ref(false)
 
-    // 默认加载物料全量列表（作为初始下拉选项）
     const loadMaterial = async (keyword) => {
       materialSearching.value = true
       try {
@@ -232,6 +251,7 @@ export default {
           material_name: m.name || m.material_name,
           specification: m.specification,
           unit: m.unit,
+          inventory_count: m.inventory_count || 0,
         }))
         return list
       } catch (error) {
@@ -242,15 +262,38 @@ export default {
       }
     }
 
-    // 远程搜索 - 每个行独立的结果
-    const searchMaterial = async (query, index) => {
-      if (!query) {
-        const list = await loadMaterial()
-        materialOptions.value = { ...materialOptions.value, [index]: list }
-        return
+    // 仅存储输入的关键词，不发起搜索
+    const handleQueryInput = (query, index) => {
+      if (form.items[index]) {
+        form.items[index]._searchQuery = query
       }
-      const list = await loadMaterial(query)
-      materialOptions.value = { ...materialOptions.value, [index]: list }
+    }
+
+    // 按 Enter 键时触发远程搜索
+    const handleSearchEnter = async (index) => {
+      const item = form.items[index]
+      if (!item) return
+      const query = item._searchQuery || ''
+      item._searching = true
+      try {
+        const list = await loadMaterial(query || undefined)
+        materialOptions.value = { ...materialOptions.value, [index]: list }
+      } finally {
+        item._searching = false
+      }
+    }
+
+    // 下拉展开时加载初始数据
+    const handleVisibleChange = async (visible, index) => {
+      if (visible && !materialOptions.value[index]) {
+        form.items[index]._searching = true
+        try {
+          const list = await loadMaterial()
+          materialOptions.value = { ...materialOptions.value, [index]: list }
+        } finally {
+          form.items[index]._searching = false
+        }
+      }
     }
 
     const form = reactive({
@@ -387,6 +430,8 @@ export default {
         _maxQuantity: 0,
         _loadingStock: false,
         _loadingLocations: false,
+        _searching: false,
+        _searchQuery: "",
       })
     }
 
@@ -487,24 +532,48 @@ export default {
       }
     }
 
+    const handleEmergencySubmit = async () => {
+      const valid = await formRef.value.validate().catch(() => false)
+      if (!valid) return
+      if (!validateItems()) return
+      if (!form.recipient_name) {
+        ElMessage.warning("紧急领料须填写领用人")
+        return
+      }
+
+      submitting.value = true
+      try {
+        const payload = buildPayload(false)
+        payload.emergency = true
+        await outboundAPI.createAndSubmit(payload)
+        ElMessage.success("紧急领料出库成功，请等待事后审批")
+        router.push("/outbound/list")
+      } catch (error) {
+        const msg = error?.response?.data?.detail || error?.message || "紧急出库失败"
+        ElMessage.error(msg)
+      } finally {
+        submitting.value = false
+      }
+    }
+
     onMounted(async () => {
       loadWarehouse()
-      await loadMaterial()
+      materialList.value = await loadMaterial()
       if (route.query.id) {
         isEdit.value = true
-        // 编辑模式加载数据（待扩展）
       }
     })
 
     return {
       Plus,
-      formRef, isEdit, saving, submitting,
+      formRef, isEdit, emergency, saving, submitting,
       form, rules, warehouseList,
       materialList, materialOptions, materialSearching,
-      totalQuantity, searchMaterial,
+      totalQuantity,
+      handleQueryInput, handleSearchEnter, handleVisibleChange,
       handleMaterialChange, handleWarehouseChange, handleLocationChange,
       handleAddRow, handleRemoveRow,
-      handleBack, handleSave, handleSubmit,
+      handleBack, handleSave, handleSubmit, handleEmergencySubmit,
     }
   },
 }
@@ -514,6 +583,7 @@ export default {
 .card-header { display: flex; justify-content: space-between; align-items: center; }
 .toolbar { margin-bottom: 15px; display: flex; align-items: center; gap: 12px; }
 .toolbar-tip { font-size: 12px; color: #909399; }
+.toolbar-tip b { color: #409eff; }
 .table-footer { margin-top: 16px; display: flex; justify-content: space-between; align-items: center; }
 .total-info { font-size: 14px; color: #606266; }
 .total-info b { color: #409eff; }
@@ -522,4 +592,6 @@ export default {
 .mat-code { color: #409eff; font-weight: 500; font-size: 12px; background: #ecf5ff; padding: 0 6px; border-radius: 3px; }
 .mat-name { color: #303133; }
 .mat-spec { color: #909399; font-size: 12px; }
+.mat-stock { color: #67c23a; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.mat-no-stock { color: #f56c6c; }
 </style>
