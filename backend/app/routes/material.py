@@ -6,6 +6,7 @@
 - 物料信息同步接口
 """
 from typing import List, Optional
+import base64
 from fastapi import APIRouter, Depends, HTTPException, Query, Body, Path, status, File, UploadFile
 from sqlalchemy import and_
 from sqlalchemy.orm import Session
@@ -326,7 +327,7 @@ async def image_search_materials(
 ):
     """上传图片，AI识别物料后搜索"""
     try:
-        if file and file.content_type:
+        if file:
             image_bytes = await file.read()
             if len(image_bytes) > 10 * 1024 * 1024:
                 raise HTTPException(status_code=400, detail="图片大小不能超过10MB")
