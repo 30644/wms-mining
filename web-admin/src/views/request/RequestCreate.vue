@@ -222,6 +222,7 @@ export default {
     const store = useStore()
     const formRef = ref()
     const isSuperAdmin = computed(() => store.userRole === 'super_admin')
+    const currentUser = computed(() => store.user || {})
     const materialInputRef = ref()
     const fileInputRef = ref()
     const isEdit = ref(false)
