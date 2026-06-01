@@ -320,27 +320,35 @@ async def ai_search_materials(
 
 @router.post("/image-search", summary="AI图片识别搜索物料")
 async def image_search_materials(
-    file: UploadFile = File(...),
+    file: UploadFile = File(None),
+    image_base64: Optional[str] = Body(None),
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user)
 ):
-    """上传图片，AI识别物料后搜索"""
+    """上传图片或base64，AI识别物料后搜索"""
     try:
-        if not file.content_type or not file.content_type.startswith("image/"):
+        if image_base64:
+            image_b64 = image_base64.split(",", 1)[-1] if "," in image_base64 else image_base64
+        elif file and file.content_type and file.content_type.startswith("image/"):
+            image_bytes = await file.read()
+            if len(image_bytes) > 10 * 1024 * 1024:
+                raise HTTPException(status_code=400, detail="图片大小不能超过10MB")
+            image_b64 = base64.b64encode(image_bytes).decode("utf-8")
+        else:
             raise HTTPException(status_code=400, detail="请上传图片文件")
 
-        image_bytes = await file.read()
-        if len(image_bytes) > 10 * 1024 * 1024:
-            raise HTTPException(status_code=400, detail="图片大小不能超过10MB")
+        # AI识别关键词（最多5个）
+        keywords = AISearchService.identify_keywords_from_image(image_b64)
+        if not keywords:
+            identified_name = AISearchService.identify_material_from_image(image_bytes)
+            keywords = [identified_name] if identified_name else []
 
-        # AI识别物料
-        identified_name = AISearchService.identify_material_from_image(image_bytes)
-        if not identified_name:
+        if not keywords:
             raise HTTPException(status_code=400, detail="AI识别失败，请重试或使用文字搜索")
 
-        # 搜索匹配物料
+        # 用第一个关键词搜索
         materials, total = MaterialService.get_material_list(
-            search=identified_name,
+            search=keywords[0],
             page=1,
             page_size=50,
             db=db
@@ -348,11 +356,12 @@ async def image_search_materials(
 
         return APIResponse(
             code=0,
-            message=f"AI识别为「{identified_name}」，找到{total}个匹配物料",
+            message=f"AI识别完成，共{len(keywords)}个关键词",
             data={
                 "list": materials,
                 "total": total,
-                "identified_name": identified_name
+                "identified_name": keywords[0],
+                "keywords": keywords,
             }
         )
     except HTTPException:

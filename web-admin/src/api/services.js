@@ -140,9 +140,13 @@ export const materialAPI = {
       headers: { "Content-Type": "multipart/form-data" },
     })
   },
-  imageFeatures: (file) => {
+  imageFeatures: (input) => {
+    // input can be a File or a base64 string
+    if (typeof input === 'string' && input.startsWith('data:')) {
+      return service.post("/api/materials/image-search", { image_base64: input })
+    }
     const formData = new FormData()
-    formData.append("file", file)
+    formData.append("file", input)
     return service.post("/api/materials/image-search", formData, {
       headers: { "Content-Type": "multipart/form-data" },
     })

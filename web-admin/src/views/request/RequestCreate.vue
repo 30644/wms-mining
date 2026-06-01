@@ -129,7 +129,7 @@
           <el-button type="primary" @click="handleSearchMaterial" :disabled="aiLoading">
             <el-icon style="vertical-align: middle; margin-right: 4px;"><Search /></el-icon>搜索
           </el-button>
-          <el-button type="success" @click="handleAISearch" :loading="aiLoading" :disabled="!searchKeyword.trim()">
+          <el-button type="warning" @click="handleAISearch" :loading="aiLoading" :disabled="!searchKeyword.trim()">
             AI搜索
           </el-button>
           <el-button type="warning" @click="openCameraDialog" :loading="aiLoading">
