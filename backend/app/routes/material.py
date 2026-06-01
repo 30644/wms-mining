@@ -321,15 +321,12 @@ async def ai_search_materials(
 @router.post("/image-search", summary="AI图片识别搜索物料")
 async def image_search_materials(
     file: UploadFile = File(None),
-    image_base64: Optional[str] = Body(None),
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user)
 ):
-    """上传图片或base64，AI识别物料后搜索"""
+    """上传图片，AI识别物料后搜索"""
     try:
-        if image_base64:
-            image_b64 = image_base64.split(",", 1)[-1] if "," in image_base64 else image_base64
-        elif file and file.content_type and file.content_type.startswith("image/"):
+        if file and file.content_type:
             image_bytes = await file.read()
             if len(image_bytes) > 10 * 1024 * 1024:
                 raise HTTPException(status_code=400, detail="图片大小不能超过10MB")

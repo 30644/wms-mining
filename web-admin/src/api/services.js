@@ -141,9 +141,19 @@ export const materialAPI = {
     })
   },
   imageFeatures: (input) => {
-    // input can be a File or a base64 string
+    // input can be a File or a base64 data URL string
     if (typeof input === 'string' && input.startsWith('data:')) {
-      return service.post("/api/materials/image-search", { image_base64: input })
+      const mime = input.split(',')[0].match(/:(.*?);/)?.[1] || 'image/jpeg'
+      const bstr = atob(input.split(',')[1])
+      const n = bstr.length
+      const u8arr = new Uint8Array(n)
+      for (let i = 0; i < n; i++) u8arr[i] = bstr.charCodeAt(i)
+      const blob = new Blob([u8arr], { type: mime })
+      const formData = new FormData()
+      formData.append("file", blob, `camera_${Date.now()}.jpg`)
+      return service.post("/api/materials/image-search", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      })
     }
     const formData = new FormData()
     formData.append("file", input)
