@@ -10,8 +10,9 @@
       <div class="filter-tabs">
         <el-radio-group v-model="filterTab" size="small" @change="handleTabChange">
           <el-radio-button value="">全部</el-radio-button>
-          
-          
+          <el-radio-button value="draft">已登记</el-radio-button>
+          <el-radio-button value="pending_review">待验收</el-radio-button>
+          <el-radio-button value="approved">已验收</el-radio-button>
           <el-radio-button value="completed">已入库</el-radio-button>
         </el-radio-group>
       </div>
@@ -35,17 +36,6 @@
             <el-option label="调拨入库" value="transfer_in" />
             <el-option label="退库入库" value="return" />
             <el-option label="盘盈入库" value="inventory_gain" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="状态">
-          <el-select v-model="searchForm.status" placeholder="请选择" clearable @change="loadData" style="width: 150px">
-            <el-option label="已登记" value="draft" />
-            <el-option label="待验收" value="pending_review" />
-            <el-option label="已验收" value="approved" />
-            
-            <el-option label="已入库" value="completed" />
-            <el-option label="审核驳回" value="rejected" />
-            <el-option label="已取消" value="cancelled" />
           </el-select>
         </el-form-item>
         <el-form-item>
@@ -109,7 +99,7 @@
             <span v-else style="color: #c0c4cc; font-size: 12px;">-</span>
           </template>
         </el-table-column>
-        <el-table-column prop="status" label="状态" width="105" align="center" sortable :filters="[{text:'到货登记',value:'draft'},{text:'待审核',value:'pending_review'},{text:'审核通过',value:'approved'},{text:'待入库审核',value:'pending_inbound_review'},{text:'已入库',value:'completed'},{text:'审核驳回',value:'rejected'},{text:'已取消',value:'cancelled'}]" filter-placement="bottom">
+        <el-table-column prop="status" label="状态" width="105" align="center" sortable :filters="[{text:'已登记',value:'draft'},{text:'待验收',value:'pending_review'},{text:'已验收',value:'approved'},{text:'已入库',value:'completed'}]" filter-placement="bottom">
           <template #default="{ row }">
             <el-tag :type="getStatusType(row.status)" size="small" effect="plain" round>
               {{ getStatusName(row.status) }}
