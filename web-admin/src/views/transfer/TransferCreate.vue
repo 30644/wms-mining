@@ -132,7 +132,6 @@ import { ElMessage } from "element-plus";
 import {
   transferAPI,
   warehouseAPI,
-  materialAPI,
   inventoryAPI,
 } from "@/api/services";
 
@@ -172,21 +171,30 @@ export default {
       const res = await warehouseAPI.list();
       warehouseList.value = res.data?.list || res.data || [];
     };
-    const loadMaterial = async () => {
-      const res = await materialAPI.list({ page: 1, page_size: 100 });
-      materialList.value = res.data?.list || res.data || [];
-    };
     const loadInventory = async () => {
+      if (!form.from_warehouse_id) return;
       const res = await inventoryAPI.query({
         warehouse_id: form.from_warehouse_id,
+        page: 1,
+        page_size: 200,
       });
       inventoryList.value = res.data?.list || res.data || [];
+      // Build material options from inventory items
+      materialList.value = inventoryList.value.map((i) => ({
+        id: i.material_id,
+        material_code: i.material_code,
+        material_name: i.material_name,
+        specification: i.specification || i.material_spec,
+        unit: i.unit || i.material_unit,
+        available_quantity: i.available_quantity || i.quantity || 0,
+      }));
     };
     const getAvailableStock = (materialId) => {
       const inv = inventoryList.value.find((i) => i.material_id === materialId);
-      return inv?.available_quantity || 0;
+      return inv?.available_quantity || inv?.quantity || 0;
     };
     const handleFromWarehouseChange = () => {
+      form.items = [];
       loadInventory();
     };
     const handleMaterialChange = (index) => {
@@ -197,6 +205,7 @@ export default {
       if (material) {
         item.specification = material.specification;
         item.unit = material.unit;
+        item.max_qty = material.available_quantity;
       }
     };
     const handleAddRow = () => {
@@ -245,7 +254,6 @@ export default {
 
     onMounted(() => {
       loadWarehouse();
-      loadMaterial();
       if (route.query.id) {
         isEdit.value = true;
       }
