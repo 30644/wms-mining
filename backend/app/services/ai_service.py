@@ -109,118 +109,78 @@ class AISearchService:
 
     @staticmethod
     def identify_keywords_from_image(image_b64: str) -> Optional[List[str]]:
-        """
-        识别图片中的物料关键词。
-        使用 DeepSeek Vision API 直接识图。
-        image_b64: base64编码的图片（不含 data:image/... 前缀）
-        """
-        system_prompt = (
-            "你是矿山/工业仓储物料识别专家。识别图片中是什么工具、零件、耗材或物料。"
-            "只回复5个最可能的中文物料名称关键词，用逗号分隔，不要序号，不要其他文字。"
-        )
-        user_prompt = "请识别图中是什么物料，给出5个关键词："
-
-        result = AISearchService._call_deepseek(
-            system_prompt, user_prompt,
-            image_data=image_b64,
-            max_tokens=100, timeout=45
-        )
-        if not result:
-            return None
-
-        keywords = [kw.strip() for kw in result.replace("\n", ",").replace("，", ",").split(",") if kw.strip()][:5]
-        if keywords:
-            logger.info(f"DeepSeek Vision 识别关键词: {keywords}")
-            return keywords
-        return None
+        """识别图片中的物料关键词。优先 Qwen-VL，否则用增强像素分析+DeepSeek推理。"""
+        # Qwen-VL 优先
+        if QWEN_API_KEY:
+            try:
+                import httpx
+                h = {"Authorization": f"Bearer {QWEN_API_KEY}", "Content-Type": "application/json"}
+                p = {"model": QWEN_VL_MODEL, "max_tokens": 100, "messages": [
+                    {"role": "system", "content": "你是矿山/工业仓储物料识别专家。只回复5个最可能的中文物料名称关键词，逗号分隔。"},
+                    {"role": "user", "content": [{"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image_b64}"}}, {"type": "text", "text": "这是什么物料？5个关键词："}]}
+                ]}
+                r = httpx.post(QWEN_API_URL, headers=h, json=p, timeout=30)
+                r.raise_for_status()
+                txt = r.json().get("choices", [{}])[0].get("message", {}).get("content", "").strip()
+                if txt:
+                    kw = [k.strip() for k in txt.replace("\n",",").replace("，",",").split(",") if k.strip()][:5]
+                    if kw: logger.info(f"Qwen-VL: {kw}"); return kw
+            except Exception as e:
+                logger.warning(f"Qwen-VL 不可用: {str(e)[:80]}")
+        # 回退：增强像素分析
+        return AISearchService._infer_keywords_from_pixels(image_b64)
 
     @staticmethod
     def _infer_keywords_from_pixels(image_b64: str) -> Optional[List[str]]:
-        """服务端提取像素特征 + DeepSeek 文本推理 → 关键词（Qwen不可用时的回退方案）"""
+        """增强像素分析：多分辨率特征提取 + DeepSeek推理"""
         try:
             from PIL import Image
 
             img_bytes = base64.b64decode(image_b64)
             img = Image.open(io.BytesIO(img_bytes)).convert("RGB")
-            w_orig, h_orig = img.size
-            size = 60
-            img_small = img.resize((size, size))
-            pixels = list(img_small.getdata())
+            w, h = img.size
 
-            # 颜色统计
-            color_buckets = {}
-            total_brightness = 0
-            brightnesses = []
+            def analyze_grid(img_obj, grid_size):
+                """分析指定网格大小的颜色/纹理特征"""
+                sw, sh = grid_size, grid_size
+                img_s = img_obj.resize((sw, sh))
+                px = list(img_s.getdata())
+                hist = {}
+                for r, g, b in px:
+                    bkt = f"{r//16*16},{g//16*16},{b//16*16}"
+                    hist[bkt] = hist.get(bkt, 0) + 1
+                top = sorted(hist.items(), key=lambda x: -x[1])[:8]
+                total = sw * sh
+                descs = []
+                for k, c in top:
+                    parts = k.split(",")
+                    hx = f"#{int(parts[0]):02x}{int(parts[1]):02x}{int(parts[2]):02x}"
+                    descs.append(f"{hx}({c*100//total}%)")
+                return ";".join(descs)
 
-            for r, g, b in pixels:
-                rq, gq, bq = (r // 32) * 32, (g // 32) * 32, (b // 32) * 32
-                k = f"{rq},{gq},{bq}"
-                color_buckets[k] = color_buckets.get(k, 0) + 1
-                br = (r + g + b) / 3
-                total_brightness += br
-                brightnesses.append(br)
+            coarse = analyze_grid(img, 32)
+            fine = analyze_grid(img, 128)
 
-            n = len(pixels)
-            avg_brightness = total_brightness / n / 255
-            bright_var = sum((v - total_brightness / n) ** 2 for v in brightnesses) / n / 65025
+            aspect = w / h
+            shape = "横长" if aspect > 1.5 else "竖长" if aspect < 0.7 else "正方形" if 0.9<aspect<1.1 else "略宽" if aspect>1.1 else "略高"
 
-            top_colors = sorted(color_buckets.items(), key=lambda x: -x[1])[:5]
-            color_descs = []
-            for k, cnt in top_colors:
-                parts = k.split(",")
-                hex_c = f"#{int(parts[0]):02x}{int(parts[1]):02x}{int(parts[2]):02x}"
-                color_descs.append(f"{hex_c}({cnt/n:.0%})")
+            features = f"粗色:{coarse}\n细色:{fine}\n形状:{shape} 尺寸:{w}x{h}"
 
-            # 边缘密度 (简化Sobel, 在灰度图上)
-            gray = [[0] * size for _ in range(size)]
-            for i, (r, g, b) in enumerate(pixels):
-                gray[i // size][i % size] = int((r + g + b) / 3)
-
-            edge_count = 0
-            for y in range(1, size - 1):
-                for x in range(1, size - 1):
-                    gx = abs(gray[y-1][x-1] + 2*gray[y][x-1] + gray[y+1][x-1]
-                           - gray[y-1][x+1] - 2*gray[y][x+1] - gray[y+1][x+1])
-                    gy = abs(gray[y-1][x-1] + 2*gray[y-1][x] + gray[y-1][x+1]
-                           - gray[y+1][x-1] - 2*gray[y+1][x] - gray[y+1][x+1])
-                    if (gx * gx + gy * gy) ** 0.5 > 30:
-                        edge_count += 1
-            edge_density = edge_count / ((size - 2) * (size - 2))
-
-            aspect = w_orig / h_orig
-
-            brightness_label = "浅色/白色" if avg_brightness > 0.7 else "中等亮度" if avg_brightness > 0.4 else "深色/暗色"
-            texture_label = "纹理复杂/粗糙" if edge_density > 0.15 else "中等纹理" if edge_density > 0.05 else "纹理简单/光滑"
-            shape_label = "横向长条形" if aspect > 1.5 else "纵向长条形" if aspect < 0.7 else "接近正方形" if 0.9 < aspect < 1.1 else "略宽" if aspect > 1.1 else "略高"
-
-            features = (
-                f"主色:{' '.join(color_descs)} "
-                f"亮度:{brightness_label}({avg_brightness:.2f}) 亮度变化:{bright_var:.3f} "
-                f"纹理:{texture_label}({edge_density:.3f}) "
-                f"形状:{shape_label}({aspect:.2f}) "
-                f"尺寸:{w_orig}x{h_orig}"
+            result = AISearchService._call_deepseek(
+                "你是矿山/工业仓储领域的物料识别专家。根据图片的多尺度颜色特征数据（粗分辨率+细分辨率），结合尺寸和形状信息，推理这是什么工具、零件、耗材或物料。只回复5个最可能的中文物料名称关键词，逗号分隔，不要序号。",
+                f"图片特征：\n{features}\n\n推理这是什么物料？5个关键词：",
+                max_tokens=100
             )
-
-            system_prompt = (
-                "你是矿山/工业仓储物料识别专家。根据图片的颜色、亮度、纹理、形状等特征数据，"
-                "推理这张照片拍摄的是什么工具、零件或物料。"
-                "只回复5个最可能的中文物料名称关键词，用逗号分隔，不要序号，不要其他文字。"
-            )
-            user_prompt = f"图片特征数据：{features}\n\n请推理这是什么物料，给出5个关键词："
-
-            result = AISearchService._call_deepseek(system_prompt, user_prompt, max_tokens=100)
             if not result:
                 return None
-
-            keywords = [kw.strip() for kw in result.replace("\n", ",").replace("，", ",").split(",") if kw.strip()][:5]
-            logger.info(f"像素推理(DeepSeek回退): {features[:80]}... → {keywords}")
-            return keywords
-
+            kw = [k.strip() for k in result.replace("\n",",").replace("，",",").split(",") if k.strip()][:5]
+            logger.info(f"像素推理: {features[:80]}... → {kw}")
+            return kw if kw else None
         except ImportError:
-            logger.warning("Pillow 未安装，像素推理回退不可用")
+            logger.warning("Pillow 未安装")
             return None
         except Exception as e:
-            logger.error(f"像素推理回退异常: {str(e)}")
+            logger.error(f"像素推理异常: {str(e)}")
             return None
 
     @staticmethod
