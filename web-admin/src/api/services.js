@@ -454,6 +454,19 @@ export const reportAPI = {
       params,
       responseType: "blob",
     }),
+  // 报表仪表盘
+  dashboard: () => service.get("/api/report/dashboard"),
+  yoyMom: () => service.get("/api/report/yoy-mom"),
+  sparkline: () => service.get("/api/report/sparkline"),
+  consumptionTrend: (params) => service.get("/api/report/consumption-trend", { params }),
+  departmentComparison: (params) => service.get("/api/report/department-comparison", { params }),
+  outboundFrequency: (params) => service.get("/api/report/outbound-frequency", { params }),
+  abcAnalysis: (params) => service.get("/api/report/abc-analysis", { params }),
+  procurementOntime: () => service.get("/api/report/procurement-ontime"),
+  procurementCycle: (params) => service.get("/api/report/procurement-cycle", { params }),
+  inventoryValue: (params) => service.get("/api/report/inventory-value", { params }),
+  calendarHeatmap: (year, month) => service.get("/api/report/calendar-heatmap", { params: { year, month } }),
+  departmentCost: (params) => service.get("/api/report/department-cost", { params }),
 };
 
 // ==================== 系统日志 ====================
