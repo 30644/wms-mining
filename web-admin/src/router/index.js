@@ -52,15 +52,8 @@ const DepartmentCost = () => import("../views/report/DepartmentCost.vue");
 const OutboundReport = () => import("../views/report/OutboundReport.vue");
 const TurnoverReport = () => import("../views/report/TurnoverReport.vue");
 const SlowMovingReport = () => import("../views/report/SlowMovingReport.vue");
-const WarehouseMap = () => import("../views/warehouse/WarehouseMap.vue");
-const LocationScanPick = () => import("../views/outbound/LocationScanPick.vue");
-const QuickRequisition = () => import("../views/outbound/QuickRequisition.vue");
 const PostApprovalList = () => import("../views/outbound/PostApprovalList.vue");
 const EmergencyMaterial = () => import("../views/inventory/EmergencyMaterial.vue");
-const EquipmentList = () => import("../views/equipment/EquipmentList.vue");
-const ProcurementCreate = () => import("../views/procurement/ProcurementCreate.vue");
-const ProcurementDashboard = () => import("../views/procurement/ProcurementDashboard.vue");
-const ProcurementList = () => import("../views/procurement/ProcurementList.vue");
 const RepairKitCreate = () => import("../views/repair_kit/RepairKitCreate.vue");
 const RepairKitList = () => import("../views/repair_kit/RepairKitList.vue");
 const DataBackup = () => import("../views/system/DataBackup.vue");
@@ -553,26 +546,6 @@ const businessRoutes = [
     component: SlowMovingReport,
     meta: { title: "呆滞物料详情", requiresAuth: true, permission: "report:view" },
   },
-  // 仓库地图
-  {
-    path: "/warehouse/map",
-    name: "WarehouseMap",
-    component: WarehouseMap,
-    meta: { title: "仓库地图", requiresAuth: true, permission: "warehouse:list" },
-  },
-  // 快捷操作
-  {
-    path: "/outbound/quick",
-    name: "QuickRequisition",
-    component: QuickRequisition,
-    meta: { title: "快速领料", requiresAuth: true, permission: "outbound:create" },
-  },
-  {
-    path: "/outbound/scan-pick",
-    name: "LocationScanPick",
-    component: LocationScanPick,
-    meta: { title: "扫码拣货", requiresAuth: true, permission: "outbound:create" },
-  },
   {
     path: "/outbound/post-approval",
     name: "PostApprovalList",
@@ -585,44 +558,6 @@ const businessRoutes = [
     name: "EmergencyMaterial",
     component: EmergencyMaterial,
     meta: { title: "应急物资", requiresAuth: true, permission: "inventory:query" },
-  },
-  // 设备管理
-  {
-    path: "/equipment",
-    name: "Equipment",
-    redirect: "/equipment/list",
-    meta: { title: "设备管理", requiresAuth: true },
-  },
-  {
-    path: "/equipment/list",
-    name: "EquipmentList",
-    component: EquipmentList,
-    meta: { title: "设备列表", requiresAuth: true, permission: "equipment:list" },
-  },
-  // 采购管理
-  {
-    path: "/procurement",
-    name: "Procurement",
-    redirect: "/procurement/dashboard",
-    meta: { title: "采购管理", requiresAuth: true },
-  },
-  {
-    path: "/procurement/dashboard",
-    name: "ProcurementDashboard",
-    component: ProcurementDashboard,
-    meta: { title: "采购面板", requiresAuth: true, permission: "purchase:list" },
-  },
-  {
-    path: "/procurement/list",
-    name: "ProcurementList",
-    component: ProcurementList,
-    meta: { title: "采购清单", requiresAuth: true, permission: "purchase:list" },
-  },
-  {
-    path: "/procurement/create",
-    name: "ProcurementCreate",
-    component: ProcurementCreate,
-    meta: { title: "创建采购单", requiresAuth: true, permission: "purchase:create" },
   },
   // 维修套包
   {
