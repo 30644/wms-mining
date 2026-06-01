@@ -202,7 +202,7 @@ const businessRoutes = [
   {
     path: "/inventory",
     name: "Inventory",
-    redirect: "/inventory/dashboard",
+    redirect: "/inventory/check",
     meta: { title: "库存管理", requiresAuth: true },
   },
   {

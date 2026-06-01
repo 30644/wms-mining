@@ -263,6 +263,19 @@ export const MENU_CONFIG = [
         ],
       },
       {
+        path: "/inventory/dashboard",
+        name: "CurrentInventoryDashboard",
+        title: "现存量",
+        roles: [
+          ROLES.SUPER_ADMIN,
+          ROLES.WAREHOUSE_MANAGER,
+          ROLES.WAREHOUSE_OPERATOR,
+          ROLES.PROCUREMENT,
+          ROLES.FINANCE,
+          ROLES.VIEWER,
+        ],
+      },
+      {
         path: "/department",
         name: "Department",
         title: "部门管理",
@@ -326,19 +339,6 @@ export const MENU_CONFIG = [
       ROLES.VIEWER,
     ],
     children: [
-      {
-        path: "/inventory/dashboard",
-        name: "CurrentInventoryDashboard",
-        title: "现存量展示",
-        roles: [
-          ROLES.SUPER_ADMIN,
-          ROLES.WAREHOUSE_MANAGER,
-          ROLES.WAREHOUSE_OPERATOR,
-          ROLES.PROCUREMENT,
-          ROLES.FINANCE,
-          ROLES.VIEWER,
-        ],
-      },
       {
         path: "/inventory/check",
         name: "InventoryCheck",
