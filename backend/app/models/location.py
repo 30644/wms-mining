@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String, DateTime, DECIMAL, ForeignKey, Boolean
 from sqlalchemy.orm import relationship
-from app.database import Base
+from app.database import Base, beijing_now
 from datetime import datetime
 
 
@@ -11,8 +11,8 @@ class Warehouse(Base):
     name = Column(String(50), nullable=False)
     location = Column(String(100))
     total_shelves = Column(Integer, default=0)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=beijing_now)
+    updated_at = Column(DateTime, default=beijing_now, onupdate=beijing_now)
     shelves = relationship('Shelf', back_populates='warehouse')
     locations = relationship('Location', back_populates='warehouse')
 
@@ -25,8 +25,8 @@ class Shelf(Base):
     description = Column(String(100))
     levels = Column(Integer, default=3)
     positions_per_level = Column(Integer, default=2)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=beijing_now)
+    updated_at = Column(DateTime, default=beijing_now, onupdate=beijing_now)
     warehouse = relationship('Warehouse', back_populates='shelves')
     locations = relationship('Location', back_populates='shelf')
 
@@ -42,8 +42,8 @@ class Location(Base):
     capacity = Column(DECIMAL(12, 2), default=0.00, comment='总容量（体积）')
     capacity_unit = Column(String(10), default='m³', comment='容量单位')
     is_active = Column(Boolean, default=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=beijing_now)
+    updated_at = Column(DateTime, default=beijing_now, onupdate=beijing_now)
     shelf = relationship('Shelf', back_populates='locations')
     warehouse = relationship('Warehouse', back_populates='locations')
     inventories = relationship('Inventory', back_populates='location')

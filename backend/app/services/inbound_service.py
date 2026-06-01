@@ -19,6 +19,7 @@ from app.models import (
 )
 from app.utils.logger import logger
 from app.services.inventory_ledger_service import InventoryLedgerService
+from app.database import beijing_now
 
 
 # 入库单编号前缀定义
@@ -60,10 +61,10 @@ class InboundService:
         """
         try:
             prefix = INBOUND_TYPE_CODES.get(inbound_type, 'RK')
-            date_str = datetime.utcnow().strftime('%Y%m%d')
+            date_str = beijing_now().strftime('%Y%m%d')
             
             # 查询今天已生成的单号数量
-            today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+            today_start = beijing_now().replace(hour=0, minute=0, second=0, microsecond=0)
             today_count = db.query(InboundOrder).filter(
                 and_(
                     InboundOrder.created_at >= today_start,
@@ -79,7 +80,7 @@ class InboundService:
         
         except Exception as e:
             logger.error(f"生成入库单号异常 | 类型: {inbound_type} | 错误: {str(e)}")
-            return f"RK{datetime.utcnow().strftime('%Y%m%d%H%M%S')}"
+            return f"RK{beijing_now().strftime('%Y%m%d%H%M%S')}"
     
     @staticmethod
     def create_inbound_order(
@@ -224,7 +225,7 @@ class InboundService:
                 is_direct_issue=is_direct_issue,
                 direct_issue_quantity=Decimal(str(direct_issue_quantity)) if direct_issue_quantity else None,
                 direct_issue_recipient=direct_issue_recipient,
-                created_at=datetime.utcnow()
+                created_at=beijing_now()
             )
 
             db.add(inbound_order)
@@ -302,7 +303,7 @@ class InboundService:
             # 更新审核信息
             if review_type == 'receiving_review':
                 inbound_order.procurement_reviewer_id = reviewer_id
-                inbound_order.procurement_reviewed_at = datetime.utcnow()
+                inbound_order.procurement_reviewed_at = beijing_now()
                 inbound_order.procurement_comment = comment
 
                 if action == 'approve':
@@ -541,9 +542,9 @@ class InboundService:
                     return False, "越库领用需要关联物料"
 
             # 生成出库单号
-            date_str = datetime.utcnow().strftime('%Y%m%d')
+            date_str = beijing_now().strftime('%Y%m%d')
             outbound_count = db.query(OutboundOrder).filter(
-                OutboundOrder.created_at >= datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+                OutboundOrder.created_at >= beijing_now().replace(hour=0, minute=0, second=0, microsecond=0)
             ).count()
             outbound_no = f"DI{date_str}{str(outbound_count + 1).zfill(3)}"
 
@@ -569,8 +570,8 @@ class InboundService:
                 recipient_department=recipient_department,
                 status='out_of_stock',
                 approver_id=operator_id,
-                approved_at=datetime.utcnow(),
-                created_at=datetime.utcnow()
+                approved_at=beijing_now(),
+                created_at=beijing_now()
             )
             db.add(outbound_order)
             db.flush()
@@ -644,7 +645,7 @@ class InboundService:
                 return False, f"入库单状态不允许此操作，当前状态: {inbound_order.status}"
 
             inbound_order.inbound_reviewer_id = reviewer_id
-            inbound_order.inbound_reviewed_at = datetime.utcnow()
+            inbound_order.inbound_reviewed_at = beijing_now()
             inbound_order.inbound_review_comment = comment
 
             if action == 'approve':
@@ -702,9 +703,9 @@ class InboundService:
                 return False, "直接领用需要关联物料"
 
             # 生成出库单号
-            date_str = datetime.utcnow().strftime('%Y%m%d')
+            date_str = beijing_now().strftime('%Y%m%d')
             outbound_count = db.query(OutboundOrder).filter(
-                OutboundOrder.created_at >= datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+                OutboundOrder.created_at >= beijing_now().replace(hour=0, minute=0, second=0, microsecond=0)
             ).count()
             outbound_no = f"DI{date_str}{str(outbound_count + 1).zfill(3)}"
 
@@ -718,7 +719,7 @@ class InboundService:
                 reason=inbound_order.direct_issue_reason or '直接领用',
                 warehouse_manager_id=inbound_order.warehouse_manager_id,
                 status='completed',
-                created_at=datetime.utcnow()
+                created_at=beijing_now()
             )
             db.add(outbound_order)
             db.flush()
@@ -1162,8 +1163,8 @@ class InboundService:
     def generate_scan_session_no(db: Session) -> str:
         """生成扫码会话编号: SN+YYYYMMDD+3位序号"""
         prefix = 'SN'
-        date_str = datetime.utcnow().strftime('%Y%m%d')
-        today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+        date_str = beijing_now().strftime('%Y%m%d')
+        today_start = beijing_now().replace(hour=0, minute=0, second=0, microsecond=0)
         count = db.query(ScanInboundSession).filter(
             ScanInboundSession.created_at >= today_start
         ).count()

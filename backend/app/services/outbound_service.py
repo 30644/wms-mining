@@ -16,6 +16,7 @@ from app.models import (
 )
 from app.utils.logger import logger
 from app.services.inventory_ledger_service import InventoryLedgerService
+from app.database import beijing_now
 
 
 # 出库单编号前缀定义
@@ -56,10 +57,10 @@ class OutboundService:
         """
         try:
             prefix = OUTBOUND_TYPE_CODES.get(outbound_type, 'CK')
-            date_str = datetime.utcnow().strftime('%Y%m%d')
+            date_str = beijing_now().strftime('%Y%m%d')
 
             # 查询今天已生成的单号数量
-            today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+            today_start = beijing_now().replace(hour=0, minute=0, second=0, microsecond=0)
             today_count = db.query(OutboundOrder).filter(
                 and_(
                     OutboundOrder.created_at >= today_start,
@@ -75,7 +76,7 @@ class OutboundService:
 
         except Exception as e:
             logger.error(f"生成出库单号异常 | 类型: {outbound_type} | 错误: {str(e)}")
-            return f"CK{datetime.utcnow().strftime('%Y%m%d%H%M%S')}"
+            return f"CK{beijing_now().strftime('%Y%m%d%H%M%S')}"
 
     @staticmethod
     def check_inventory_available(
@@ -467,7 +468,7 @@ class OutboundService:
                 outbound_order.status = 'rejected'
 
             outbound_order.approver_id = approver_id
-            outbound_order.approved_at = datetime.utcnow()
+            outbound_order.approved_at = beijing_now()
             outbound_order.approval_comment = comment
 
             db.commit()
@@ -584,7 +585,7 @@ class OutboundService:
                 return False, "该出库单已完成事后审批"
 
             order.post_approver_id = approver_id
-            order.post_approved_at = datetime.utcnow()
+            order.post_approved_at = beijing_now()
             order.post_approval_comment = comment or '已悉知'
             order.needs_post_approval = False
             db.commit()

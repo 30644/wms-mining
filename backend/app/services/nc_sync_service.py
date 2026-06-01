@@ -16,6 +16,7 @@ from app.models import NcSyncRecord, InboundOrder, OutboundOrder, Material, Inve
 from app.models.nc_config import NcConfig
 from app.utils.logger import logger
 from app.config import NC_API_URL, NC_API_TIMEOUT, NC_MAX_RETRY
+from app.database import beijing_now
 
 
 class NcSyncService:
@@ -75,8 +76,8 @@ class NcSyncService:
                 "supplier": inbound_order.supplier,
                 "batch_info": inbound_order.batch_info,
                 "warehouse_code": inbound_order.location.warehouse.code if inbound_order.location.warehouse else None,
-                "sync_time": datetime.utcnow().isoformat(),
-                "timestamp": datetime.utcnow().timestamp()
+                "sync_time": beijing_now().isoformat(),
+                "timestamp": beijing_now().timestamp()
             }
             
             # 调用NC接口
@@ -91,7 +92,7 @@ class NcSyncService:
             
             # 更新入库单同步状态
             inbound_order.is_synced_to_nc = True
-            inbound_order.nc_sync_time = datetime.utcnow()
+            inbound_order.nc_sync_time = beijing_now()
             inbound_order.nc_order_no = nc_order_no
             
             # 创建同步记录
@@ -101,7 +102,7 @@ class NcSyncService:
                 business_no=inbound_order.inbound_no,
                 nc_code=nc_order_no,
                 sync_status=NcSyncService.SYNC_STATUS_SUCCESS,
-                synced_at=datetime.utcnow()
+                synced_at=beijing_now()
             )
             
             db.add(sync_record)
@@ -171,8 +172,8 @@ class NcSyncService:
                 "destination": outbound_order.destination_warehouse,
                 "reason": outbound_order.reason,
                 "warehouse_code": outbound_order.location.warehouse.code if outbound_order.location.warehouse else None,
-                "sync_time": datetime.utcnow().isoformat(),
-                "timestamp": datetime.utcnow().timestamp()
+                "sync_time": beijing_now().isoformat(),
+                "timestamp": beijing_now().timestamp()
             }
             
             # 调用NC接口
@@ -187,7 +188,7 @@ class NcSyncService:
             
             # 更新出库单同步状态
             outbound_order.is_synced_to_nc = True
-            outbound_order.nc_sync_time = datetime.utcnow()
+            outbound_order.nc_sync_time = beijing_now()
             outbound_order.nc_order_no = nc_order_no
             
             # 创建同步记录
@@ -197,7 +198,7 @@ class NcSyncService:
                 business_no=outbound_order.outbound_no,
                 nc_code=nc_order_no,
                 sync_status=NcSyncService.SYNC_STATUS_SUCCESS,
-                synced_at=datetime.utcnow()
+                synced_at=beijing_now()
             )
             
             db.add(sync_record)
@@ -263,8 +264,8 @@ class NcSyncService:
                 "unit": material.unit,
                 "safety_stock": float(material.safety_stock),
                 "warning_threshold": float(material.warning_threshold),
-                "sync_time": datetime.utcnow().isoformat(),
-                "timestamp": datetime.utcnow().timestamp()
+                "sync_time": beijing_now().isoformat(),
+                "timestamp": beijing_now().timestamp()
             }
             
             # 调用NC接口
@@ -283,7 +284,7 @@ class NcSyncService:
                 business_id=material_id,
                 business_no=material.code or material.name,
                 sync_status=NcSyncService.SYNC_STATUS_SUCCESS,
-                synced_at=datetime.utcnow()
+                synced_at=beijing_now()
             )
             
             db.add(sync_record)
@@ -327,8 +328,8 @@ class NcSyncService:
                 "safety_stock": float(material.safety_stock or 0),
                 "warning_threshold": float(material.warning_threshold or 0),
                 "nc_code": material.nc_code or "",
-                "sync_time": datetime.utcnow().isoformat(),
-                "timestamp": datetime.utcnow().timestamp(),
+                "sync_time": beijing_now().isoformat(),
+                "timestamp": beijing_now().timestamp(),
             }
 
             nc_order_no = NcSyncService._call_nc_api(
@@ -350,7 +351,7 @@ class NcSyncService:
                 business_no=material.code or material.name,
                 nc_code=nc_order_no,
                 sync_status=NcSyncService.SYNC_STATUS_SUCCESS,
-                synced_at=datetime.utcnow(),
+                synced_at=beijing_now(),
             )
             db.add(sync_record)
             db.commit()
@@ -416,8 +417,8 @@ class NcSyncService:
                 "to_warehouse": order.to_warehouse.name if order.to_warehouse else "",
                 "reason": order.reason or "",
                 "items": items_data,
-                "sync_time": datetime.utcnow().isoformat(),
-                "timestamp": datetime.utcnow().timestamp(),
+                "sync_time": beijing_now().isoformat(),
+                "timestamp": beijing_now().timestamp(),
             }
 
             nc_order_no = NcSyncService._call_nc_api(
@@ -429,7 +430,7 @@ class NcSyncService:
                 return False, "NC接口调用失败"
 
             order.is_synced_to_nc = True
-            order.nc_sync_time = datetime.utcnow()
+            order.nc_sync_time = beijing_now()
             order.nc_order_no = nc_order_no
 
             sync_record = NcSyncRecord(
@@ -438,7 +439,7 @@ class NcSyncService:
                 business_no=order.transfer_no,
                 nc_code=nc_order_no,
                 sync_status=NcSyncService.SYNC_STATUS_SUCCESS,
-                synced_at=datetime.utcnow(),
+                synced_at=beijing_now(),
             )
             db.add(sync_record)
             db.commit()
@@ -482,8 +483,8 @@ class NcSyncService:
                 "reason": order.reason or "",
                 "scrap_date": order.scrap_date.isoformat() if order.scrap_date else "",
                 "items": items_data,
-                "sync_time": datetime.utcnow().isoformat(),
-                "timestamp": datetime.utcnow().timestamp(),
+                "sync_time": beijing_now().isoformat(),
+                "timestamp": beijing_now().timestamp(),
             }
 
             nc_order_no = NcSyncService._call_nc_api(
@@ -495,7 +496,7 @@ class NcSyncService:
                 return False, "NC接口调用失败"
 
             order.is_synced_to_nc = True
-            order.nc_sync_time = datetime.utcnow()
+            order.nc_sync_time = beijing_now()
             order.nc_order_no = nc_order_no
 
             sync_record = NcSyncRecord(
@@ -504,7 +505,7 @@ class NcSyncService:
                 business_no=order.scrap_no,
                 nc_code=nc_order_no,
                 sync_status=NcSyncService.SYNC_STATUS_SUCCESS,
-                synced_at=datetime.utcnow(),
+                synced_at=beijing_now(),
             )
             db.add(sync_record)
             db.commit()
@@ -547,8 +548,8 @@ class NcSyncService:
                 "warehouse": order.warehouse.name if order.warehouse else "",
                 "reason": order.reason or "",
                 "items": items_data,
-                "sync_time": datetime.utcnow().isoformat(),
-                "timestamp": datetime.utcnow().timestamp(),
+                "sync_time": beijing_now().isoformat(),
+                "timestamp": beijing_now().timestamp(),
             }
 
             nc_order_no = NcSyncService._call_nc_api(
@@ -560,7 +561,7 @@ class NcSyncService:
                 return False, "NC接口调用失败"
 
             order.is_synced_to_nc = True
-            order.nc_sync_time = datetime.utcnow()
+            order.nc_sync_time = beijing_now()
             order.nc_order_no = nc_order_no
 
             sync_record = NcSyncRecord(
@@ -569,7 +570,7 @@ class NcSyncService:
                 business_no=order.return_no,
                 nc_code=nc_order_no,
                 sync_status=NcSyncService.SYNC_STATUS_SUCCESS,
-                synced_at=datetime.utcnow(),
+                synced_at=beijing_now(),
             )
             db.add(sync_record)
             db.commit()
@@ -657,7 +658,7 @@ class NcSyncService:
                     
                     if success:
                         record.sync_status = NcSyncService.SYNC_STATUS_SUCCESS
-                        record.synced_at = datetime.utcnow()
+                        record.synced_at = beijing_now()
                         retry_stats["success"] += 1
                         logger.info(f"重试同步成功 | 类型: {record.sync_type} | 业务号: {record.business_no}")
                     else:

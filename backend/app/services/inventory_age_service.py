@@ -5,6 +5,7 @@ from datetime import datetime
 
 from app.models import Material, MaterialCategory, Inventory, InventoryLedger, Location, Warehouse
 from app.utils.logger import logger
+from app.database import beijing_now
 
 
 class InventoryAgeService:
@@ -77,7 +78,7 @@ class InventoryAgeService:
                 .scalar()
             )
 
-            age_days = (datetime.utcnow() - first_in).days if first_in else 0
+            age_days = (beijing_now() - first_in).days if first_in else 0
             age_level = InventoryAgeService.get_age_level(age_days)
 
             total_qty = float(

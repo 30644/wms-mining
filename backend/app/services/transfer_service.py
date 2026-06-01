@@ -7,14 +7,15 @@ from decimal import Decimal
 from app.models import Warehouse, Location, Material, Inventory, TransferOrder, TransferOrderItem, User
 from app.utils.logger import logger
 from app.services.inventory_ledger_service import InventoryLedgerService
+from app.database import beijing_now
 
 
 class TransferService:
     @staticmethod
     def generate_transfer_no(db: Session) -> str:
         prefix = 'DB'
-        date_str = datetime.utcnow().strftime('%Y%m%d')
-        today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+        date_str = beijing_now().strftime('%Y%m%d')
+        today_start = beijing_now().replace(hour=0, minute=0, second=0, microsecond=0)
         today_count = db.query(TransferOrder).filter(
             and_(
                 TransferOrder.created_at >= today_start,
@@ -57,8 +58,8 @@ class TransferService:
                 remark=remark,
                 status='pending_approval' if submit else 'draft',
                 created_by=operator_id,
-                created_at=datetime.utcnow(),
-                updated_at=datetime.utcnow()
+                created_at=beijing_now(),
+                updated_at=beijing_now()
             )
             db.add(order)
             db.flush()
@@ -75,7 +76,7 @@ class TransferService:
                     order_id=order.id,
                     material_id=material.id,
                     quantity=Decimal(str(item.get('quantity'))),
-                    created_at=datetime.utcnow()
+                    created_at=beijing_now()
                 )
                 total_quantity += order_item.quantity
                 db.add(order_item)
@@ -148,7 +149,7 @@ class TransferService:
         if order.status != 'pending_approval':
             return False, '调拨单状态不允许审核'
         order.status = 'approved'
-        order.updated_at = datetime.utcnow()
+        order.updated_at = beijing_now()
         db.commit()
         return True, '调拨单审核成功'
 
@@ -160,7 +161,7 @@ class TransferService:
         if order.status != 'draft':
             return False, '仅草稿状态的调拨单可提交'
         order.status = 'pending_approval'
-        order.updated_at = datetime.utcnow()
+        order.updated_at = beijing_now()
         db.commit()
         return True, '调拨单提交成功，等待库管审批'
 
@@ -248,7 +249,7 @@ class TransferService:
                     remark=f'调拨入库: {order.transfer_no}'
                 )
             order.status = 'completed'
-            order.updated_at = datetime.utcnow()
+            order.updated_at = beijing_now()
             db.commit()
             # 自动同步到NC（不阻塞主流程）
             try:
@@ -270,6 +271,6 @@ class TransferService:
         if order.status not in ['draft', 'pending']:
             return False, '调拨单状态不允许取消'
         order.status = 'cancelled'
-        order.updated_at = datetime.utcnow()
+        order.updated_at = beijing_now()
         db.commit()
         return True, '调拨单取消成功'

@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String, Boolean, DateTime, DECIMAL, ForeignKey, Text
 from sqlalchemy.orm import relationship
-from app.database import Base
+from app.database import Base, beijing_now
 from datetime import datetime
 
 
@@ -19,8 +19,8 @@ class TransferOrder(Base):
     is_synced_to_nc = Column(Boolean, default=False)
     nc_sync_time = Column(DateTime)
     nc_order_no = Column(String(50))
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=beijing_now)
+    updated_at = Column(DateTime, default=beijing_now, onupdate=beijing_now)
     items = relationship('TransferOrderItem', back_populates='order', cascade='all, delete-orphan')
     from_warehouse = relationship('Warehouse', foreign_keys=[from_warehouse_id])
     to_warehouse = relationship('Warehouse', foreign_keys=[to_warehouse_id])
@@ -33,7 +33,7 @@ class TransferOrderItem(Base):
     order_id = Column(Integer, ForeignKey('transfer_orders.id'), nullable=False)
     material_id = Column(Integer, ForeignKey('materials.id'), nullable=False)
     quantity = Column(DECIMAL(12, 2), nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=beijing_now)
     order = relationship('TransferOrder', back_populates='items')
     material = relationship('Material')
 
@@ -49,8 +49,8 @@ class ScrapOrder(Base):
     status = Column(String(30), default='draft')
     created_by = Column(Integer, ForeignKey('users.id'), nullable=False)
     total_amount = Column(DECIMAL(12, 2), default=0.00)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=beijing_now)
+    updated_at = Column(DateTime, default=beijing_now, onupdate=beijing_now)
     is_synced_to_nc = Column(Boolean, default=False)
     nc_sync_time = Column(DateTime)
     nc_order_no = Column(String(50))
@@ -67,7 +67,7 @@ class ScrapOrderItem(Base):
     quantity = Column(DECIMAL(12, 2), nullable=False)
     unit_price = Column(DECIMAL(12, 2), default=0.00)
     total_price = Column(DECIMAL(12, 2), default=0.00)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=beijing_now)
     order = relationship('ScrapOrder', back_populates='items')
     material = relationship('Material')
 
@@ -83,8 +83,8 @@ class ReturnOrder(Base):
     remark = Column(Text)
     status = Column(String(30), default='draft')
     created_by = Column(Integer, ForeignKey('users.id'), nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=beijing_now)
+    updated_at = Column(DateTime, default=beijing_now, onupdate=beijing_now)
     is_synced_to_nc = Column(Boolean, default=False)
     nc_sync_time = Column(DateTime)
     nc_order_no = Column(String(50))
@@ -100,6 +100,6 @@ class ReturnOrderItem(Base):
     order_id = Column(Integer, ForeignKey('return_orders.id'), nullable=False)
     material_id = Column(Integer, ForeignKey('materials.id'), nullable=False)
     quantity = Column(DECIMAL(12, 2), nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=beijing_now)
     order = relationship('ReturnOrder', back_populates='items')
     material = relationship('Material')

@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import and_, or_
 from pydantic import BaseModel
 
-from app.database import get_db
+from app.database import get_db, beijing_now
 from app.models import Inventory, Material, MaterialCategory, Location, Warehouse, InventoryCheck, InventoryTransfer, InventoryAlert
 from app.schemas.common import APIResponse, PaginationParams
 from app.utils.auth import get_current_user, require_role
@@ -409,7 +409,7 @@ async def create_inventory_check(
         # 创建盘点记录
         check = InventoryCheck(
             check_no=check_no,
-            check_date=datetime.datetime.utcnow(),
+            check_date=datetime.beijing_now(),
             material_id=request.material_id,
             location_id=request.location_id,
             expected_quantity=request.expected_quantity,

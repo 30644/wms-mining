@@ -12,6 +12,12 @@ try:
 except NameError:
     Base = declarative_base()
 
+from datetime import datetime, timezone, timedelta
+
+def beijing_now():
+    """返回北京时间(UTC+8)当前时间"""
+    return datetime.now(timezone(timedelta(hours=8))).replace(tzinfo=None)
+
 def get_db():
     db = SessionLocal()
     try:

@@ -15,6 +15,7 @@ from app.models import (
 from app.services.outbound_service import OutboundService
 from app.utils.logger import logger
 from app.models.log import OperationLog
+from app.database import beijing_now
 
 
 class RepairKitService:
@@ -72,7 +73,7 @@ class RepairKitService:
                 total_cost=total_cost,
                 is_active=True,
                 created_by=operator_id,
-                created_at=datetime.utcnow(),
+                created_at=beijing_now(),
             )
             db.add(kit)
             db.flush()
@@ -138,7 +139,7 @@ class RepairKitService:
                     ))
                 kit.total_cost = total_cost
 
-            kit.updated_at = datetime.utcnow()
+            kit.updated_at = beijing_now()
             db.commit()
             logger.info(f"更新维修包: {kit.code}")
             return True, "更新成功"
@@ -156,7 +157,7 @@ class RepairKitService:
             if not kit:
                 return False, "维修包不存在"
             kit.is_active = False
-            kit.updated_at = datetime.utcnow()
+            kit.updated_at = beijing_now()
             db.commit()
             logger.info(f"删除维修包: {kit.code}")
             return True, "删除成功"

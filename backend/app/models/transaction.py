@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String, DateTime, DECIMAL, ForeignKey, Text, Boolean
 from sqlalchemy.orm import relationship
-from app.database import Base
+from app.database import Base, beijing_now
 from datetime import datetime
 
 
@@ -13,8 +13,8 @@ class ScanInboundSession(Base):
     operator_id = Column(Integer, ForeignKey('users.id'), nullable=False, comment="操作人")
     total_items = Column(Integer, default=0, comment="总条数")
     status = Column(String(30), default='active', comment="active, submitted, cancelled")
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=beijing_now)
+    updated_at = Column(DateTime, default=beijing_now, onupdate=beijing_now)
     operator = relationship('User', foreign_keys=[operator_id])
     warehouse = relationship('Warehouse', foreign_keys=[warehouse_id])
     inbound_orders = relationship('InboundOrder', back_populates='scan_session')
@@ -41,8 +41,8 @@ class Request(Base):
     outbound_at = Column(DateTime, nullable=True)
     is_synced_to_nc = Column(Boolean, default=False)
     nc_sync_time = Column(DateTime)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=beijing_now)
+    updated_at = Column(DateTime, default=beijing_now, onupdate=beijing_now)
     requester = relationship('User', foreign_keys=[requester_id], back_populates='requests')
     approver_user = relationship('User', foreign_keys=[approver_id], back_populates='approvals')
     leader_reviewer = relationship('User', foreign_keys=[leader_reviewer_id])
@@ -80,8 +80,8 @@ class InboundOrder(Base):
     technical_reviewed_at = Column(DateTime)
     technical_comment = Column(Text)
     warehouse_manager_id = Column(Integer, ForeignKey('users.id'), nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=beijing_now)
+    updated_at = Column(DateTime, default=beijing_now, onupdate=beijing_now)
     is_synced_to_nc = Column(Boolean, default=False)
     nc_sync_time = Column(DateTime)
     nc_order_no = Column(String(50))
@@ -126,8 +126,8 @@ class OutboundOrder(Base):
     approver_id = Column(Integer, ForeignKey('users.id'))
     approved_at = Column(DateTime)
     approval_comment = Column(Text)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=beijing_now)
+    updated_at = Column(DateTime, default=beijing_now, onupdate=beijing_now)
     is_synced_to_nc = Column(Boolean, default=False)
     nc_sync_time = Column(DateTime)
     nc_order_no = Column(String(50))
@@ -148,7 +148,7 @@ class OutboundOrderItem(Base):
     location_id = Column(Integer, ForeignKey('locations.id'), nullable=True)
     quantity = Column(DECIMAL(12, 2), nullable=False)
     batch_no = Column(String(50), nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=beijing_now)
     order = relationship('OutboundOrder', back_populates='outbound_items')
     material = relationship('Material')
     location = relationship('Location')
@@ -164,7 +164,7 @@ class InventoryTransfer(Base):
     quantity = Column(DECIMAL(12, 2), nullable=False)
     reason = Column(Text, nullable=False)
     warehouse_manager_id = Column(Integer, ForeignKey('users.id'), nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=beijing_now)
     is_synced_to_nc = Column(Boolean, default=False)
     nc_sync_time = Column(DateTime)
     nc_order_no = Column(String(50))

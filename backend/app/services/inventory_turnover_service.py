@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 
 from app.models import Material, MaterialCategory, Inventory, InventoryLedger
 from app.utils.logger import logger
+from app.database import beijing_now
 
 
 class InventoryTurnoverService:
@@ -21,7 +22,7 @@ class InventoryTurnoverService:
         if not material:
             return {"material_id": material_id, "error": "物料不存在"}
 
-        start_date = datetime.utcnow() - timedelta(days=period_days)
+        start_date = beijing_now() - timedelta(days=period_days)
 
         # 期间出库总量
         out_qty = (
@@ -38,7 +39,7 @@ class InventoryTurnoverService:
         out_qty = abs(float(out_qty))
 
         # 期初库存（period_days 天前的库存快照）
-        period_start = datetime.utcnow() - timedelta(days=period_days)
+        period_start = beijing_now() - timedelta(days=period_days)
         # 从台账推算期初库存 = 当前库存 + 期间出库 - 期间入库
         in_qty = float(
             db.query(func.coalesce(func.sum(InventoryLedger.change_quantity), 0))

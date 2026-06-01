@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 
 from app.models import ProcurementRequest, InboundOrder, Material
 from app.utils.logger import logger
+from app.database import beijing_now
 
 
 class ProcurementDashboardService:
@@ -38,7 +39,7 @@ class ProcurementDashboardService:
             ).count()
 
             # 本月新增采购申请
-            month_start = datetime.utcnow().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+            month_start = beijing_now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
             this_month = db.query(ProcurementRequest).filter(
                 ProcurementRequest.created_at >= month_start
             ).count()
@@ -73,7 +74,7 @@ class ProcurementDashboardService:
     def get_trend(db: Session, days: int = 30) -> List[Dict]:
         """获取近 N 天采购趋势"""
         try:
-            since = datetime.utcnow() - timedelta(days=days)
+            since = beijing_now() - timedelta(days=days)
             rows = db.query(
                 func.date(ProcurementRequest.created_at).label('date'),
                 func.count(ProcurementRequest.id).label('count'),

@@ -14,6 +14,7 @@ from app.utils.auth import (
 )
 from app.utils.logger import logger
 from app.config import ACCESS_TOKEN_EXPIRE_MINUTES
+from app.database import beijing_now
 
 
 class AuthService:
@@ -48,7 +49,7 @@ class AuthService:
         logger.info(f"用户登录成功 | 用户名: {username} | 角色: {user.role}")
         
         # 更新最后登录时间
-        user.last_login_at = datetime.utcnow()
+        user.last_login_at = beijing_now()
         db.commit()
         
         return user
@@ -414,7 +415,7 @@ class UserService:
                 related_id=related_id,
                 related_no=related_no,
                 details=json.dumps({"info": details}) if details else None,
-                created_at=datetime.utcnow()
+                created_at=beijing_now()
             )
             
             db.add(log_entry)

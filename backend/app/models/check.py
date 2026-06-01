@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String, DateTime, DECIMAL, ForeignKey, Text
 from sqlalchemy.orm import relationship
-from app.database import Base
+from app.database import Base, beijing_now
 from datetime import datetime
 
 
@@ -17,8 +17,8 @@ class InventoryCheck(Base):
     checker_id = Column(Integer, ForeignKey('users.id'), nullable=False)
     status = Column(String(30), default='pending')
     remark = Column(Text)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=beijing_now)
+    updated_at = Column(DateTime, default=beijing_now, onupdate=beijing_now)
     material = relationship('Material', back_populates='inventory_checks')
     location = relationship('Location', back_populates='inventory_checks')
     checker = relationship('User', back_populates='inventory_checks')
@@ -44,8 +44,8 @@ class InventoryCheckOrder(Base):
     reviewed_at = Column(DateTime, comment='审核时间')
     review_comment = Column(Text, comment='审核意见')
     remark = Column(Text, comment='备注')
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=beijing_now)
+    updated_at = Column(DateTime, default=beijing_now, onupdate=beijing_now)
     warehouse = relationship('Warehouse')
     category = relationship('MaterialCategory')
     creator = relationship('User', foreign_keys=[creator_id])
@@ -68,8 +68,8 @@ class InventoryCheckItem(Base):
     adjusted_at = Column(DateTime, comment='调整时间')
     adjusted_by = Column(Integer, ForeignKey('users.id'), comment='调整人ID')
     remark = Column(Text, comment='备注')
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=beijing_now)
+    updated_at = Column(DateTime, default=beijing_now, onupdate=beijing_now)
     check_order = relationship('InventoryCheckOrder', back_populates='items')
     material = relationship('Material')
     location = relationship('Location')

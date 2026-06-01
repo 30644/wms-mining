@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String, DateTime, DECIMAL, ForeignKey, Text, Boolean
 from sqlalchemy.orm import relationship
-from app.database import Base
+from app.database import Base, beijing_now
 from datetime import datetime
 
 
@@ -12,8 +12,8 @@ class MaterialCategory(Base):
     description = Column(Text)
     inspector_role = Column(String(30), comment='验收员角色：electrical_inspector/mechanical_inspector/logistics_inspector等')
     is_active = Column(Boolean, default=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=beijing_now)
+    updated_at = Column(DateTime, default=beijing_now, onupdate=beijing_now)
     materials = relationship('Material', back_populates='category')
 
 
@@ -37,8 +37,8 @@ class Material(Base):
     nc_code = Column(String(50))
     is_active = Column(Boolean, default=True)
     created_by = Column(Integer)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=beijing_now)
+    updated_at = Column(DateTime, default=beijing_now, onupdate=beijing_now)
     category = relationship('MaterialCategory', back_populates='materials')
     inventories = relationship('Inventory', back_populates='material')
     requests = relationship('Request', back_populates='material')
@@ -54,7 +54,7 @@ class MaterialAlias(Base):
     id = Column(Integer, primary_key=True, index=True)
     material_id = Column(Integer, ForeignKey('materials.id'), nullable=False)
     alias = Column(String(100), nullable=False, comment='别名/同义词')
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=beijing_now)
     material = relationship('Material', back_populates='aliases')
 
 
@@ -66,6 +66,6 @@ class Supplier(Base):
     phone = Column(String(50))
     address = Column(String(200))
     is_active = Column(Boolean, default=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=beijing_now)
+    updated_at = Column(DateTime, default=beijing_now, onupdate=beijing_now)
     return_orders = relationship('ReturnOrder', back_populates='supplier')

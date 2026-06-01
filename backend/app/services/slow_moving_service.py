@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 
 from app.models import Material, Inventory, InventoryLedger, Warehouse
 from app.utils.logger import logger
+from app.database import beijing_now
 
 
 class SlowMovingService:
@@ -17,7 +18,7 @@ class SlowMovingService:
         warehouse_id: Optional[int] = None,
     ) -> List[Dict[str, Any]]:
         """获取呆滞物料清单"""
-        cutoff_date = datetime.utcnow() - timedelta(days=days)
+        cutoff_date = beijing_now() - timedelta(days=days)
 
         # 查询有库存的物料
         inv_query = (
@@ -75,7 +76,7 @@ class SlowMovingService:
             if total_qty <= 0:
                 continue
 
-            days_inactive = (datetime.utcnow() - last_out).days if last_out else days + 1
+            days_inactive = (beijing_now() - last_out).days if last_out else days + 1
 
             # 仓库名称
             warehouse_name = ""

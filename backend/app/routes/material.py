@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 from datetime import datetime
 
-from app.database import get_db
+from app.database import get_db, beijing_now
 from app.models import Material, MaterialCategory, MaterialAlias, Inventory, User
 from app.schemas.common import APIResponse, PaginationParams
 from app.utils.auth import get_current_user
@@ -916,7 +916,7 @@ async def sync_material_to_nc(
                 "material_code": material.code,
                 "material_name": material.name,
                 "nc_code": material.nc_code,
-                "sync_time": datetime.utcnow().isoformat()
+                "sync_time": beijing_now().isoformat()
             }
         )
 

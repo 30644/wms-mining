@@ -17,6 +17,7 @@ from app.models import (
 )
 from app.utils.logger import logger
 from app.config import SUPER_ADMIN_ROLE
+from app.database import beijing_now
 
 
 # 业务类型定义
@@ -57,8 +58,8 @@ class InventoryLedgerService:
         返回：流水单号
         """
         try:
-            date_str = datetime.utcnow().strftime('%Y%m%d')
-            today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+            date_str = beijing_now().strftime('%Y%m%d')
+            today_start = beijing_now().replace(hour=0, minute=0, second=0, microsecond=0)
             
             today_count = db.query(InventoryLedger).filter(
                 and_(
@@ -75,7 +76,7 @@ class InventoryLedgerService:
         
         except Exception as e:
             logger.error(f"生成流水单号异常 | 错误: {str(e)}")
-            return f"{prefix}{datetime.utcnow().strftime('%Y%m%d%H%M%S')}"
+            return f"{prefix}{beijing_now().strftime('%Y%m%d%H%M%S')}"
 
     @staticmethod
     def create_ledger(
@@ -570,7 +571,7 @@ class InventoryLedgerService:
         返回：(是否成功, 消息, 趋势数据)
         """
         try:
-            start_date = datetime.utcnow() - timedelta(days=days)
+            start_date = beijing_now() - timedelta(days=days)
             
             query = db.query(InventoryLedger).filter(
                 and_(
@@ -787,7 +788,7 @@ class InventoryLedgerService:
             if not material:
                 return False, "物料不存在", None
 
-            since_date = datetime.utcnow() - timedelta(days=days)
+            since_date = beijing_now() - timedelta(days=days)
 
             # 查询近 N 天出库总量
             result = db.query(
@@ -857,7 +858,7 @@ class InventoryLedgerService:
         返回：对比数据
         """
         try:
-            now = datetime.utcnow()
+            now = beijing_now()
             current_start = now - timedelta(days=days)
             previous_start = current_start - timedelta(days=days)
 

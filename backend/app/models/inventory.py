@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, DateTime, DECIMAL, ForeignKey, BigInteger, Text, String, Boolean
 from sqlalchemy.orm import relationship
-from app.database import Base
+from app.database import Base, beijing_now
 from datetime import datetime
 
 
@@ -10,7 +10,7 @@ class Inventory(Base):
     material_id = Column(Integer, ForeignKey('materials.id'), nullable=False)
     location_id = Column(Integer, ForeignKey('locations.id'), nullable=False)
     quantity = Column(DECIMAL(12, 2), default=0.00)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    updated_at = Column(DateTime, default=beijing_now, onupdate=beijing_now)
     material = relationship('Material', back_populates='inventories')
     location = relationship('Location', back_populates='inventories')
 
@@ -33,7 +33,7 @@ class InventoryLedger(Base):
     operator_name = Column(String(50), comment='操作人姓名')
     status = Column(String(30), default='confirmed', comment='状态')
     remark = Column(Text, comment='备注')
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=beijing_now)
     material = relationship('Material')
     location = relationship('Location')
     warehouse = relationship('Warehouse')
@@ -50,7 +50,7 @@ class InventorySnapshot(Base):
     quantity = Column(DECIMAL(12, 2), nullable=False, comment='库存数量')
     snapshot_date = Column(DateTime, nullable=False, comment='快照日期')
     remark = Column(Text, comment='备注')
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=beijing_now)
     material = relationship('Material')
     location = relationship('Location')
     warehouse = relationship('Warehouse')
@@ -69,8 +69,8 @@ class InventoryAlertConfig(Base):
     creator_id = Column(Integer, ForeignKey('users.id'), comment='创建人ID')
     updater_id = Column(Integer, ForeignKey('users.id'), comment='更新人ID')
     remark = Column(Text, comment='备注')
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=beijing_now)
+    updated_at = Column(DateTime, default=beijing_now, onupdate=beijing_now)
     material = relationship('Material')
     category = relationship('MaterialCategory')
     warehouse = relationship('Warehouse')
@@ -96,8 +96,8 @@ class InventoryAlert(Base):
     handle_remark = Column(Text, comment='处理备注')
     creator_id = Column(Integer, ForeignKey('users.id'), comment='创建人ID')
     remark = Column(Text, comment='备注')
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=beijing_now)
+    updated_at = Column(DateTime, default=beijing_now, onupdate=beijing_now)
     material = relationship('Material')
     location = relationship('Location')
     warehouse = relationship('Warehouse')

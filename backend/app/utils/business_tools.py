@@ -13,6 +13,7 @@ import json
 from app.config import SYSTEM_ROLES, SUPER_ADMIN_ROLE
 from app.models import User, RoleDefinition, RolePermission, OperationLog as OperationLogModel, Inventory, Material, Location
 from app.utils.logger import logger
+from app.database import beijing_now
 
 
 class PermissionService:
@@ -866,7 +867,7 @@ class OperationLog:
                 related_no=related_no,
                 details=details if isinstance(details, dict) else None,
                 ip_address=ip_address,
-                created_at=datetime.utcnow()
+                created_at=beijing_now()
             )
             
             db.add(log)
@@ -1059,7 +1060,7 @@ class InventoryConcurrencyControl:
                 "location_count": len(inventories),
                 "negative_count": negative_count,
                 "zero_count": zero_count,
-                "check_time": datetime.utcnow().isoformat()
+                "check_time": beijing_now().isoformat()
             }
         
         except Exception as e:

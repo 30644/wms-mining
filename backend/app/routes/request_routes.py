@@ -8,7 +8,7 @@ from sqlalchemy import and_
 from pydantic import BaseModel
 import datetime
 
-from app.database import get_db
+from app.database import get_db, beijing_now
 from app.models import Request, Material, User, Inventory, Location, OutboundOrder
 from app.schemas.common import APIResponse
 from app.utils.auth import get_current_user, require_role
@@ -245,7 +245,7 @@ async def team_leader_approve_request(
 
         # 更新审批信息
         material_request.leader_reviewer_id = current_user.id
-        material_request.leader_reviewed_at = datetime.datetime.utcnow()
+        material_request.leader_reviewed_at = datetime.beijing_now()
         material_request.leader_comment = request.comment
 
         if action == "approve":
@@ -309,7 +309,7 @@ async def leader_approve_request(
         
         # 更新审批信息
         material_request.leader_reviewer_id = current_user.id
-        material_request.leader_reviewed_at = datetime.datetime.utcnow()
+        material_request.leader_reviewed_at = datetime.beijing_now()
         material_request.leader_comment = request.comment
         
         if action == "approve":
@@ -400,7 +400,7 @@ async def warehouse_outbound(
         # 更新申请状态
         material_request.status = "completed"
         material_request.warehouse_manager_id = current_user.id
-        material_request.outbound_at = datetime.datetime.utcnow()
+        material_request.outbound_at = datetime.beijing_now()
         
         db.add(outbound_order)
         db.commit()

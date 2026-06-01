@@ -17,6 +17,7 @@ from app.models import (
 )
 from app.utils.logger import logger
 from app.config import SUPER_ADMIN_ROLE
+from app.database import beijing_now
 
 
 # 预警类型
@@ -194,7 +195,7 @@ class InventoryAlertService:
                 config.remark = remark
             
             config.updater_id = updater_id
-            config.updated_at = datetime.utcnow()
+            config.updated_at = beijing_now()
             
             db.commit()
             db.refresh(config)
@@ -535,7 +536,7 @@ class InventoryAlertService:
                 return False, f"该预警已处理，不能重复处理", None
             
             alert.handler_id = current_user.get('id') if current_user else None
-            alert.handled_at = datetime.utcnow()
+            alert.handled_at = beijing_now()
             alert.handle_remark = handle_remark
             
             if resolved:
@@ -594,7 +595,7 @@ class InventoryAlertService:
                 
                 if alert and alert.status in ['pending', 'processing']:
                     alert.handler_id = current_user.get('id') if current_user else None
-                    alert.handled_at = datetime.utcnow()
+                    alert.handled_at = beijing_now()
                     alert.handle_remark = handle_remark
                     alert.status = 'resolved' if resolved else 'ignored'
                     success_count += 1

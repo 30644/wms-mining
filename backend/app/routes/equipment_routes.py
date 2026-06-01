@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Path, status
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 
-from app.database import get_db
+from app.database import get_db, beijing_now
 from app.models import Equipment, EquipmentSparePart, Material
 from app.schemas.common import APIResponse
 from app.utils.auth import get_current_user
@@ -192,7 +192,7 @@ async def update_equipment(
             equip.status = req.status
         if req.description is not None:
             equip.description = req.description
-        equip.updated_at = datetime.utcnow()
+        equip.updated_at = beijing_now()
 
         db.commit()
         return APIResponse(code=0, message="更新成功")

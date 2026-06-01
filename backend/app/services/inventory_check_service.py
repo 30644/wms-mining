@@ -18,6 +18,7 @@ from app.models import (
 )
 from app.utils.logger import logger
 from app.config import SUPER_ADMIN_ROLE
+from app.database import beijing_now
 
 
 # 盘点单状态定义
@@ -59,10 +60,10 @@ class InventoryCheckService:
         例如：PD20260423001
         """
         try:
-            date_str = datetime.utcnow().strftime('%Y%m%d')
+            date_str = beijing_now().strftime('%Y%m%d')
             
             # 查询今天已生成的盘点单数量
-            today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+            today_start = beijing_now().replace(hour=0, minute=0, second=0, microsecond=0)
             today_count = db.query(InventoryCheckOrder).filter(
                 and_(
                     InventoryCheckOrder.created_at >= today_start,
@@ -78,7 +79,7 @@ class InventoryCheckService:
         
         except Exception as e:
             logger.error(f"生成盘点单号异常 | 错误: {str(e)}")
-            return f"PD{datetime.utcnow().strftime('%Y%m%d%H%M%S')}"
+            return f"PD{beijing_now().strftime('%Y%m%d%H%M%S')}"
 
     @staticmethod
     def create_check_order(
@@ -653,7 +654,7 @@ class InventoryCheckService:
                 return False, "该盘点单已审核，不能重复审核", None
             
             order.reviewer_id = current_user.get('id') if current_user else None
-            order.reviewed_at = datetime.utcnow()
+            order.reviewed_at = beijing_now()
             order.review_comment = review_comment
             
             if approved:
@@ -759,7 +760,7 @@ class InventoryCheckService:
                 # 更新盘点明细状态
                 item.status = 'adjusted'
                 item.adjusted_quantity = after_quantity
-                item.adjusted_at = datetime.utcnow()
+                item.adjusted_at = beijing_now()
                 item.adjusted_by = current_user.get('id') if current_user else None
                 
                 # 生成库存流水记录
@@ -811,8 +812,8 @@ class InventoryCheckService:
     def _generate_ledger_no(db: Session) -> str:
         """生成流水单号"""
         try:
-            date_str = datetime.utcnow().strftime('%Y%m%d')
-            today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+            date_str = beijing_now().strftime('%Y%m%d')
+            today_start = beijing_now().replace(hour=0, minute=0, second=0, microsecond=0)
             today_count = db.query(InventoryLedger).filter(
                 and_(
                     InventoryLedger.created_at >= today_start,
@@ -825,7 +826,7 @@ class InventoryCheckService:
         
         except Exception as e:
             logger.error(f"生成流水单号异常 | 错误: {str(e)}")
-            return f"LZ{datetime.utcnow().strftime('%Y%m%d%H%M%S')}"
+            return f"LZ{beijing_now().strftime('%Y%m%d%H%M%S')}"
 
     @staticmethod
     def cancel_check_order(

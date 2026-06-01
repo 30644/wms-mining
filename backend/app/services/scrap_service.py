@@ -7,14 +7,15 @@ from decimal import Decimal
 from app.models import Warehouse, Location, Material, Inventory, ScrapOrder, ScrapOrderItem, User
 from app.utils.logger import logger
 from app.services.inventory_ledger_service import InventoryLedgerService
+from app.database import beijing_now
 
 
 class ScrapService:
     @staticmethod
     def generate_scrap_no(db: Session) -> str:
         prefix = 'BF'
-        date_str = datetime.utcnow().strftime('%Y%m%d')
-        today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+        date_str = beijing_now().strftime('%Y%m%d')
+        today_start = beijing_now().replace(hour=0, minute=0, second=0, microsecond=0)
         today_count = db.query(ScrapOrder).filter(
             and_(
                 ScrapOrder.created_at >= today_start,
@@ -52,8 +53,8 @@ class ScrapService:
                 status='pending' if submit else 'draft',
                 created_by=operator_id,
                 total_amount=Decimal('0'),
-                created_at=datetime.utcnow(),
-                updated_at=datetime.utcnow()
+                created_at=beijing_now(),
+                updated_at=beijing_now()
             )
             db.add(order)
             db.flush()
@@ -75,7 +76,7 @@ class ScrapService:
                     quantity=quantity,
                     unit_price=unit_price,
                     total_price=total_price,
-                    created_at=datetime.utcnow()
+                    created_at=beijing_now()
                 )
                 db.add(order_item)
             order.total_amount = total_amount
@@ -149,7 +150,7 @@ class ScrapService:
         if order.status != 'pending':
             return False, '报损单状态不允许审核'
         order.status = 'approved'
-        order.updated_at = datetime.utcnow()
+        order.updated_at = beijing_now()
         db.commit()
         return True, '报损单审核成功'
 
@@ -161,7 +162,7 @@ class ScrapService:
         if order.status != 'draft':
             return False, '仅草稿状态的报损单可提交'
         order.status = 'pending'
-        order.updated_at = datetime.utcnow()
+        order.updated_at = beijing_now()
         db.commit()
         return True, '报损单提交成功'
 
@@ -210,7 +211,7 @@ class ScrapService:
                         remark=f'报废出库: {order.scrap_no}'
                     )
             order.status = 'completed'
-            order.updated_at = datetime.utcnow()
+            order.updated_at = beijing_now()
             db.commit()
             try:
                 from app.services.nc_sync_service import NcSyncService
@@ -231,6 +232,6 @@ class ScrapService:
         if order.status not in ['draft', 'pending']:
             return False, '报损单状态不允许取消'
         order.status = 'cancelled'
-        order.updated_at = datetime.utcnow()
+        order.updated_at = beijing_now()
         db.commit()
         return True, '报损单取消成功'

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import and_, or_
 from datetime import datetime
 
-from app.database import get_db
+from app.database import get_db, beijing_now
 from app.models import Warehouse, Shelf, Location
 from app.schemas.common import APIResponse, PaginationParams
 from app.utils.auth import get_current_user
@@ -124,7 +124,7 @@ async def update_warehouse(
             warehouse.location = req.location
         if req.total_shelves is not None:
             warehouse.total_shelves = req.total_shelves
-        warehouse.updated_at = datetime.utcnow()
+        warehouse.updated_at = beijing_now()
         db.commit()
         return APIResponse(code=0, message="更新成功")
     except HTTPException:
@@ -948,14 +948,14 @@ async def reorganize_by_category(
                     if existing:
                         # 合并到已有记录
                         existing.quantity = float(existing.quantity) + old_quantity
-                        existing.updated_at = datetime.utcnow()
+                        existing.updated_at = beijing_now()
                         # 删除原记录
                         db.delete(inv)
                         moved_inv_id = existing.id
                     else:
                         # 直接移动
                         inv.location_id = target_loc_id
-                        inv.updated_at = datetime.utcnow()
+                        inv.updated_at = beijing_now()
                         moved_inv_id = inv.id
 
                     move_details.append({
@@ -985,7 +985,7 @@ async def reorganize_by_category(
                         if extra_inv.id != kept_inv.id:
                             kept_inv.quantity = float(kept_inv.quantity) + float(extra_inv.quantity)
                             db.delete(extra_inv)
-                    kept_inv.updated_at = datetime.utcnow()
+                    kept_inv.updated_at = beijing_now()
 
         db.commit()
 

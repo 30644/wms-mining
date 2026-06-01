@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Text, JSON, BigInteger, Boolean
 from sqlalchemy.orm import relationship
-from app.database import Base
+from app.database import Base, beijing_now
 from datetime import datetime
 
 
@@ -14,7 +14,7 @@ class OperationLog(Base):
     related_no = Column(String(50))
     details = Column(JSON)
     ip_address = Column(String(50))
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=beijing_now)
     user = relationship('User', back_populates='operation_logs')
 
     @classmethod
@@ -46,5 +46,5 @@ class NcSyncRecord(Base):
     attempt_count = Column(Integer, default=0)
     error_message = Column(Text)
     synced_at = Column(DateTime)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=beijing_now)
+    updated_at = Column(DateTime, default=beijing_now, onupdate=beijing_now)
