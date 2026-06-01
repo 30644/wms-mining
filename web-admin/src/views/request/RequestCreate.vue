@@ -30,26 +30,22 @@
       <el-form :model="form" :rules="computedRules" ref="formRef" label-width="100px">
         <el-row :gutter="20">
           <el-col :span="12">
-            <el-form-item label="申请人" prop="applicant_id">
+            <el-form-item label="申请人" prop="applicant_id" v-if="isSuperAdmin">
               <el-select
                 v-model="form.applicant_id"
                 filterable
                 placeholder="请选择申请人"
-                :disabled="isReadonly"
                 style="width: 100%"
                 @change="handleApplicantChange"
-                @blur="handleApplicantBlur"
               >
-                <el-option v-for="u in usersList" :key="u.id" :label="u.real_name" :value="u.id" />
-                <template #empty>
-                  <div style="padding: 8px; text-align: center; color: #f56c6c;">
-                    申请人不存在，请联系管理员分配账号进行领料
-                  </div>
-                </template>
+                <el-option v-for="u in usersList" :key="u.id" :label="u.real_name + ' (' + u.role + ')'" :value="u.id" />
               </el-select>
             </el-form-item>
+            <el-form-item label="申请人" v-else>
+              <el-input :model-value="currentUser.real_name" disabled />
+            </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :span="12" v-if="isSuperAdmin">
             <el-form-item label="角色">
               <el-input :model-value="getRoleName(form.applicant_role)" disabled />
             </el-form-item>
@@ -214,6 +210,8 @@ import { Search, Camera, QuestionFilled } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { requestAPI, materialAPI, inventoryAPI, userAPI } from '@/api/services'
 import safeStorage from '@/utils/safeStorage'
+import { useStore } from '@/stores'
+import { ROLES } from '@/config/permissions'
 
 export default {
   name: 'RequestCreate',
@@ -221,7 +219,9 @@ export default {
   setup() {
     const router = useRouter()
     const route = useRoute()
+    const store = useStore()
     const formRef = ref()
+    const isSuperAdmin = computed(() => store.userRole === 'super_admin')
     const materialInputRef = ref()
     const fileInputRef = ref()
     const isEdit = ref(false)
@@ -511,9 +511,14 @@ export default {
 
     const loadUsers = async () => {
       try {
-        const res = await userAPI.lookup()
-        const user = res.data
-        usersList.value = user ? [user] : []
+        if (isSuperAdmin.value) {
+          const res = await userAPI.list({ page: 1, page_size: 200 })
+          usersList.value = res.data?.list || res.data || []
+        } else {
+          const res = await userAPI.lookup()
+          const user = res.data
+          usersList.value = user ? [user] : []
+        }
       } catch (error) {
         console.error('加载用户列表失败', error)
       }
@@ -683,9 +688,10 @@ export default {
         }
       } else {
         try {
-          const info = safeStorage.getJSON('wms_user') || {}
+          const info = store.user || safeStorage.getJSON('wms_user') || {}
           if (info.id) {
             form.applicant_id = info.id
+            form.applicant_role = info.role || ''
             handleApplicantChange(info.id)
           }
         } catch (e) { /* ignore */ }
@@ -694,6 +700,7 @@ export default {
 
     return {
       formRef, materialInputRef, fileInputRef, isEdit, form, stockList, materialDisplay,
+      isSuperAdmin, currentUser,
       pageTitle, showSave, showSubmit, isReadonly, getStatusType, getStatusName, getRoleName,
       showMaterialDialog, searchKeyword, searchResult, searchLoading, searched,
       aiLoading, aiExpandedTerms, identifiedName, usersList,
