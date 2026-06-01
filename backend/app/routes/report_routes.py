@@ -84,7 +84,7 @@ async def get_inventory_summary(
                 "unit_price": unit_price,
                 "warehouse_id": wh.id,
                 "warehouse_name": wh.name,
-                "area_name": loc.zone or "",
+                "area_name": loc.shelf.code if loc.shelf else "",
                 "location_code": loc.code,
                 "quantity": float(inv.quantity),
                 "available_quantity": float(inv.quantity),
