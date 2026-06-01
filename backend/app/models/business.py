@@ -10,6 +10,8 @@ class TransferOrder(Base):
     transfer_no = Column(String(50), unique=True, nullable=False)
     from_warehouse_id = Column(Integer, ForeignKey('warehouses.id'), nullable=False)
     to_warehouse_id = Column(Integer, ForeignKey('warehouses.id'), nullable=False)
+    from_location_id = Column(Integer, ForeignKey('locations.id'), nullable=True)
+    to_location_id = Column(Integer, ForeignKey('locations.id'), nullable=True)
     reason = Column(String(200))
     remark = Column(Text)
     status = Column(String(30), default='draft')

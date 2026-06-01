@@ -34,21 +34,25 @@ class TransferService:
         items: List[Dict],
         operator_id: int,
         db: Session,
-        submit: bool = False
+        submit: bool = False,
+        from_location_id: Optional[int] = None,
+        to_location_id: Optional[int] = None,
     ) -> Tuple[bool, str, Optional[TransferOrder]]:
         try:
             from_wh = db.query(Warehouse).filter(Warehouse.id == from_warehouse_id).first()
             to_wh = db.query(Warehouse).filter(Warehouse.id == to_warehouse_id).first()
             if not from_wh or not to_wh:
                 return False, '调出仓库或调入仓库不存在', None
-            if from_warehouse_id == to_warehouse_id:
-                return False, '调出仓库与调入仓库不能相同', None
+            if from_warehouse_id == to_warehouse_id and from_location_id == to_location_id:
+                return False, '调出与调入的仓库和库位不能完全相同', None
             if not items or len(items) == 0:
                 return False, '请添加调拨物料明细', None
             order = TransferOrder(
                 transfer_no=TransferService.generate_transfer_no(db),
                 from_warehouse_id=from_warehouse_id,
                 to_warehouse_id=to_warehouse_id,
+                from_location_id=from_location_id,
+                to_location_id=to_location_id,
                 reason=reason,
                 remark=remark,
                 status='pending' if submit else 'draft',
@@ -167,20 +171,27 @@ class TransferService:
             return False, '调拨单不存在'
         if order.status != 'approved':
             return False, '调拨单状态不允许执行'
-        to_location = db.query(Location).filter(
-            and_(Location.warehouse_id == order.to_warehouse_id, Location.is_active == True)
-        ).first()
+        # 使用指定库位或自动查找
+        to_location = None
+        if order.to_location_id:
+            to_location = db.query(Location).filter(
+                and_(Location.id == order.to_location_id, Location.is_active == True)
+            ).first()
         if not to_location:
-            return False, '目标仓库没有可用库位'
+            to_location = db.query(Location).filter(
+                and_(Location.warehouse_id == order.to_warehouse_id, Location.is_active == True)
+            ).first()
+        if not to_location:
+            return False, '目标仓库/库位不可用'
         try:
             for item in order.items:
                 remaining = item.quantity
+                # 使用指定调出库位或仓库下所有库位
+                loc_filter = [Location.warehouse_id == order.from_warehouse_id, Inventory.material_id == item.material_id, Inventory.quantity > 0]
+                if order.from_location_id:
+                    loc_filter.insert(0, Location.id == order.from_location_id)
                 inventory_records = db.query(Inventory, Location).join(Location, Inventory.location_id == Location.id).filter(
-                    and_(
-                        Inventory.material_id == item.material_id,
-                        Location.warehouse_id == order.from_warehouse_id,
-                        Inventory.quantity > 0
-                    )
+                    and_(*loc_filter)
                 ).order_by(Inventory.quantity.desc()).all()
                 total_available = sum(inv.quantity for inv, _ in inventory_records)
                 if total_available < remaining:

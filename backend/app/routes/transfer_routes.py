@@ -47,7 +47,9 @@ async def create_transfer_order(
             items=[item.dict() for item in request.items],
             operator_id=current_user.id,
             db=db,
-            submit=False
+            submit=False,
+            from_location_id=request.from_location_id,
+            to_location_id=request.to_location_id,
         )
 
         if not success:
@@ -79,7 +81,9 @@ async def create_and_submit_transfer_order(
             items=[item.dict() for item in request.items],
             operator_id=current_user.id,
             db=db,
-            submit=True
+            submit=True,
+            from_location_id=request.from_location_id,
+            to_location_id=request.to_location_id,
         )
 
         if not success:
