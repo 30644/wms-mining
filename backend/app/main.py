@@ -21,6 +21,7 @@ from app.routes.inventory_age_routes import router as inventory_age_router
 from app.routes.reconciliation_routes import router as reconciliation_router
 from app.routes.purchase_routes import router as purchase_router
 from app.routes.report_routes import router as report_router
+from app.routes.notification_routes import router as notification_router
 from app.database import engine, Base
 from app.config import CORS_ORIGINS, CORS_ALLOW_CREDENTIALS
 from app.exception_handlers import (
@@ -86,6 +87,7 @@ app.include_router(supplier_evaluation_router, tags=["供应商评估"])
 app.include_router(department_router, prefix="/api/department", tags=["部门管理"])
 app.include_router(approval_router, prefix="/api/approval", tags=["审批中心"])
 app.include_router(nc_router, tags=["NC数据同步"])
+app.include_router(notification_router, prefix="/api", tags=["消息通知"])
 app.include_router(turnover_router, tags=["报表分析"])
 app.include_router(slow_moving_router, tags=["报表分析"])
 app.include_router(inventory_age_router, tags=["报表分析"])

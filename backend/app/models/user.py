@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime, Boolean, ForeignKey
+from sqlalchemy import Column, Integer, String, DateTime, Boolean, ForeignKey, Text
 from sqlalchemy.orm import relationship
 from app.database import Base
 from datetime import datetime
@@ -61,3 +61,15 @@ class Department(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     children = relationship('Department', backref='parent', remote_side=[id])
+
+
+class Notification(Base):
+    __tablename__ = 'notifications'
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    title = Column(String(200), nullable=False)
+    content = Column(Text, default="")
+    is_read = Column(Boolean, default=False)
+    related_type = Column(String(50), default="")
+    related_id = Column(Integer, default=None, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)

@@ -482,10 +482,10 @@ export const logAPI = {
 
 // ==================== 通知消息 ====================
 export const notificationAPI = {
-  list: (params) => service.get("/api/notification/list", { params }),
-  unreadCount: () => service.get("/api/notification/unread-count"),
-  markRead: (id) => service.post(`/api/notification/${id}/read`),
-  markAllRead: () => service.post("/api/notification/read-all"),
+  list: (params) => service.get("/api/notifications", { params }),
+  unreadCount: () => service.get("/api/notifications/unread-count"),
+  markRead: (id) => service.post(`/api/notifications/${id}/read`),
+  markAllRead: () => service.post("/api/notifications/read-all"),
 };
 
 // ==================== 设备管理 ====================

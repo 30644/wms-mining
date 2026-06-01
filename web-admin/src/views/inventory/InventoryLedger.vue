@@ -216,7 +216,7 @@
 <script>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { List, Download, Top, Bottom, ChatDotSquare } from '@element-plus/icons-vue'
+import { List, Download, Top, Bottom, ChatDotSquare, Search } from '@element-plus/icons-vue'
 import { inventoryLedgerAPI } from '@/api/services'
 
 export default {

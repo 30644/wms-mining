@@ -289,6 +289,10 @@ export default {
       }
     }
     
+    const handleImport = () => {
+      ElMessage.info("导入功能：请使用Excel文件导入物料数据")
+    }
+
     const handleExport = async () => {
       try {
         const res = await materialAPI.exportExcel(searchForm)

@@ -214,7 +214,7 @@ export default {
     const materialList = ref([])
     const loadMaterialList = async () => {
       try {
-        const res = await materialAPI.list({ page: 1, page_size: 999 })
+        const res = await materialAPI.list({ page: 1, page_size: 100 })
         materialList.value = res.data?.list || []
       } catch (e) { console.error(e) }
     }
