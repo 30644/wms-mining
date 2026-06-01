@@ -67,7 +67,7 @@ async def create_user(
 @router.get("", response_model=APIResponse, summary="获取用户列表")
 async def get_users(
     page: int = Query(1, ge=1, description="页码"),
-    page_size: int = Query(20, ge=1, le=100, description="每页数量"),
+    page_size: int = Query(20, ge=1, le=10000, description="每页数量"),
     role: str = Query(None, description="按角色筛选"),
     department: str = Query(None, description="按部门筛选"),
     is_active: bool = Query(None, description="按启用状态筛选"),

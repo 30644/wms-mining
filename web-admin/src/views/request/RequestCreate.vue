@@ -516,7 +516,7 @@ export default {
       usersLoading.value = true
       try {
         if (isSuperAdmin.value) {
-          const res = await userAPI.list({ page: 1, page_size: 200 })
+          const res = await userAPI.list({ page: 1, page_size: 100 })
           const list = res?.data?.list || res?.data || []
           usersList.value = Array.isArray(list) ? list : (list ? [list] : [])
         } else {

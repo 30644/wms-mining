@@ -103,15 +103,16 @@ class UserResponse(BaseModel):
     """用户响应"""
     id: int = Field(..., description="用户ID")
     username: str = Field(..., description="用户名")
-    real_name: str = Field(..., description="真实姓名")
-    department: str = Field(..., description="部门")
-    role: str = Field(..., description="角色")
+    real_name: Optional[str] = Field('', description="真实姓名")
+    department: Optional[str] = Field('', description="部门")
+    role: Optional[str] = Field('', description="角色")
     email: Optional[str] = Field(None, description="邮箱")
     phone: Optional[str] = Field(None, description="手机号")
-    is_active: bool = Field(..., description="是否启用")
+    description: Optional[str] = Field(None, description="描述")
+    is_active: bool = Field(True, description="是否启用")
     last_login_at: Optional[datetime] = Field(None, description="最后登录时间")
-    created_at: datetime = Field(..., description="创建时间")
-    updated_at: datetime = Field(..., description="更新时间")
+    created_at: Optional[datetime] = Field(None, description="创建时间")
+    updated_at: Optional[datetime] = Field(None, description="更新时间")
     
     class Config:
         from_attributes = True
