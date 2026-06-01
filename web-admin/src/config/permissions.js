@@ -371,6 +371,16 @@ export const MENU_CONFIG = [
           ROLES.VIEWER,
         ],
       },
+      {
+        path: "/transfer/list",
+        name: "TransferList",
+        title: "库存调拨",
+        roles: [
+          ROLES.SUPER_ADMIN,
+          ROLES.WAREHOUSE_MANAGER,
+          ROLES.WAREHOUSE_OPERATOR,
+        ],
+      },
     ],
   },
   {
@@ -383,17 +393,6 @@ export const MENU_CONFIG = [
       ROLES.WAREHOUSE_MANAGER,
       ROLES.WAREHOUSE_OPERATOR,
       ROLES.FINANCE,
-    ],
-  },
-  {
-    path: "/transfer",
-    name: "Transfer",
-    title: "库存调拨",
-    icon: "Switch",
-    roles: [
-      ROLES.SUPER_ADMIN,
-      ROLES.WAREHOUSE_MANAGER,
-      ROLES.WAREHOUSE_OPERATOR,
     ],
   },
   {
