@@ -640,7 +640,12 @@ export default {
 }
 .table-title { font-size: 15px; font-weight: 600; color: #e2e8f0; }
 .qty-cell { color: #60a5fa; font-weight: 600; font-size: 14px; }
-.table-section :deep(.el-table__header th) { color: #c8d6e5; }
+.table-section :deep(.el-table__header th) { color: #fff !important; }
+.table-section :deep(.el-table__body td) { color: #fff !important; }
+.table-section :deep(.el-table__body td .cell) { color: #fff !important; }
+.table-section :deep(.el-table) { color: #fff !important; }
+.table-section :deep(.el-table__header-wrapper .cell) { color: #fff !important; }
+.table-section :deep(.el-table__body-wrapper .cell) { color: #fff !important; }
 .pagination { margin-top: 16px; text-align: right; }
 
 /* Status tags */
