@@ -1,0 +1,111 @@
+/* 全局样式 */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body {
+  height: 100%;
+  font-family: 'Inter', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 14px;
+  color: #1e293b;
+  background-color: #f1f5f9;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* 滚动条样式 */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+/* 工具类 */
+.clearfix::after { content: ""; display: block; clear: both; }
+.text-center { text-align: center; }
+.text-right { text-align: right; }
+.text-left { text-align: left; }
+.mt-10 { margin-top: 10px; }
+.mt-20 { margin-top: 20px; }
+.mb-10 { margin-bottom: 10px; }
+.mb-20 { margin-bottom: 20px; }
+.ml-10 { margin-left: 10px; }
+.mr-10 { margin-right: 10px; }
+.p-10 { padding: 10px; }
+.p-20 { padding: 20px; }
+
+/* Element Plus 全局覆盖 - 现代风格 */
+.el-table {
+  font-size: 13px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.el-table th {
+  background-color: #f8fafc !important;
+  color: #475569;
+  font-weight: 600;
+}
+.el-table--striped .el-table__body tr.el-table__row--striped td {
+  background-color: #fafbfc;
+}
+
+.el-card {
+  border-radius: 10px;
+  border: 1px solid #f1f5f9;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  transition: box-shadow 0.2s ease;
+}
+.el-card:hover {
+  box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+}
+.el-card__header {
+  padding: 16px 20px;
+  border-bottom: 1px solid #f1f5f9;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.el-form-item__label {
+  font-weight: 500;
+  color: #475569;
+}
+
+.el-button--primary {
+  --el-button-bg-color: #1a56db;
+  --el-button-border-color: #1a56db;
+}
+
+.el-button + .el-button { margin-left: 8px; }
+
+.el-pagination {
+  margin-top: 16px;
+  justify-content: flex-end;
+}
+
+/* 状态标签 - 圆角现代化 */
+.el-tag {
+  border-radius: 4px;
+  font-weight: 500;
+}
+
+/* 主色变量 */
+:root {
+  --primary: #1a56db;
+  --primary-light: #3b82f6;
+  --primary-dark: #1e40af;
+  --primary-bg: #eff6ff;
+  --success: #16a34a;
+  --warning: #ea580c;
+  --danger: #dc2626;
+  --info: #64748b;
+  --text: #1e293b;
+  --text-secondary: #64748b;
+  --text-muted: #94a3b8;
+  --border: #e2e8f0;
+  --bg: #f1f5f9;
+  --bg-card: #ffffff;
+  --sidebar-bg: #0f172a;
+  --sidebar-hover: #1e293b;
+  --header-bg: #ffffff;
+}

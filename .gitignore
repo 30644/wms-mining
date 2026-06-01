@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.pyc
+__pycache__/
+*.log
+*.pid
+logs/
+.DS_Store
+*.db
+.env
+node_modules

@@ -1,0 +1,289 @@
+<template>
+  <div class="dashboard">
+    <!-- 欢迎横幅 -->
+    <div class="welcome-banner">
+      <div class="welcome-text">
+        <h2>👋 欢迎回来，{{ userName }}</h2>
+        <p>{{ greeting }}</p>
+      </div>
+      <div class="welcome-date">
+        <div class="date">{{ currentDate }}</div>
+        <div class="time">{{ currentTime }}</div>
+      </div>
+    </div>
+
+    <!-- 统计卡片 -->
+    <div class="stats-grid">
+      <div class="stat-card" v-for="s in stats" :key="s.label">
+        <div class="stat-icon" :style="{ background: s.bg }">
+          <el-icon :size="24"><component :is="s.icon" /></el-icon>
+        </div>
+        <div class="stat-body">
+          <div class="stat-label">{{ s.label }}</div>
+          <div class="stat-value">{{ s.value }}</div>
+          <div class="stat-desc">{{ s.desc }}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 快捷操作 + 待办 -->
+    <div class="dashboard-grid">
+      <div class="grid-left">
+        <el-card class="action-card">
+          <template #header>快捷操作</template>
+          <div class="action-grid">
+            <div v-for="action in quickActions" :key="action.label" class="action-item" @click="$router.push(action.path)">
+              <el-icon :size="22" :color="action.color"><component :is="action.icon" /></el-icon>
+              <span>{{ action.label }}</span>
+            </div>
+          </div>
+        </el-card>
+      </div>
+      <div class="grid-right">
+        <el-card class="pending-card">
+          <template #header>
+            <div class="card-header">
+              <span>待办事项</span>
+              <el-tag v-if="pendingCount > 0" type="danger" size="small">{{ pendingCount }}</el-tag>
+            </div>
+          </template>
+          <div v-if="pendingItems.length === 0" class="empty-state">暂无待办事项 ✅</div>
+          <div v-else class="pending-list">
+            <div v-for="item in pendingItems" :key="item.id" class="pending-item" @click="$router.push(item.path)">
+              <el-tag :type="item.tagType" size="small" effect="plain">{{ item.type }}</el-tag>
+              <span class="pending-text">{{ item.title }}</span>
+              <el-icon class="pending-arrow"><ArrowRight /></el-icon>
+            </div>
+          </div>
+        </el-card>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import { ref, computed, onMounted, onBeforeUnmount } from "vue";
+import { useStore } from "@/stores";
+import {
+  Box, ShoppingCart, Top, Bottom, Warning, Clock, ArrowRight,
+  Edit, Document, Search, Folder, DataLine, Goods,
+} from "@element-plus/icons-vue";
+import { approvalAPI, inboundAPI, inventoryAlertAPI } from "@/api/services";
+
+export default {
+  name: "Dashboard",
+  components: {
+    Box, ShoppingCart, Top, Bottom, Warning, Clock, ArrowRight,
+    Edit, Document, Search, Folder, DataLine, Goods,
+  },
+  setup() {
+    const store = useStore();
+    const userName = computed(() => store.userName || "用户");
+
+    // 时间
+    const currentDate = ref("");
+    const currentTime = ref("");
+    let timer = null;
+
+    const updateTime = () => {
+      const now = new Date();
+      const days = ["日", "一", "二", "三", "四", "五", "六"];
+      currentDate.value = `${now.getFullYear()} 年 ${now.getMonth() + 1} 月 ${now.getDate()} 日 星期${days[now.getDay()]}`;
+      currentTime.value = now.toLocaleTimeString("zh-CN", { hour12: false });
+    };
+
+    const greeting = computed(() => {
+      const h = new Date().getHours();
+      if (h < 6) return "夜深了，注意休息";
+      if (h < 9) return "早上好，开启新的一天";
+      if (h < 12) return "上午好，工作顺利";
+      if (h < 14) return "中午好，记得午休";
+      if (h < 18) return "下午好，继续保持";
+      return "晚上好，辛苦了";
+    });
+
+    // 统计
+    const stats = ref([
+      { label: "总库存量", value: "—", icon: "Goods", bg: "linear-gradient(135deg,#1a56db,#3b82f6)", desc: "当前在库总量" },
+      { label: "待入库", value: "—", icon: "Bottom", bg: "linear-gradient(135deg,#16a34a,#22c55e)", desc: "审核通过待入库" },
+      { label: "待审批", value: "—", icon: "Clock", bg: "linear-gradient(135deg,#ea580c,#f97316)", desc: "待我审批的单据" },
+      { label: "库存预警", value: "—", icon: "Warning", bg: "linear-gradient(135deg,#dc2626,#ef4444)", desc: "低于安全库存" },
+    ]);
+
+    // 快捷操作
+    const quickActions = [
+      { label: "入库登记", icon: "Bottom", path: "/inbound/create", color: "#16a34a" },
+      { label: "出库登记", icon: "Top", path: "/outbound/create", color: "#1a56db" },
+      { label: "领料申请", icon: "Edit", path: "/request/create", color: "#8b5cf6" },
+      { label: "库存查询", icon: "Search", path: "/inventory/dashboard", color: "#06b6d4" },
+      { label: "调拨管理", icon: "Folder", path: "/transfer/create", color: "#f59e0b" },
+    ];
+
+    // 待办
+    const pendingItems = ref([]);
+    const pendingCount = computed(() => pendingItems.length);
+
+    const fetchStats = async () => {
+      try {
+        // 待入库数
+        const inboundRes = await inboundAPI.list({ status: "approved", page: 1, page_size: 1 });
+        stats.value[1].value = inboundRes.data?.data?.total || 0;
+
+        // 待审批数
+        const approvalRes = await approvalAPI.getPendingList();
+        stats.value[2].value = approvalRes.data?.data?.total || approvalRes.data?.data?.length || 0;
+
+        // 预警数
+        const alertRes = await inventoryAlertAPI.getAlertStatistics();
+        stats.value[3].value = alertRes.data?.data?.total || alertRes.data?.data?.alert_count || 0;
+
+        // 库存总量
+        const invRes = await inboundAPI.list();
+        stats.value[0].value = invRes.data?.data?.total || "—";
+      } catch (e) {
+        // API 暂不可用时保留占位符
+      }
+    };
+
+    const fetchPending = async () => {
+      const items = [];
+      try {
+        // 待审批
+        const apr = await approvalAPI.getPendingApprovals();
+        const list = apr.data?.data?.list || apr.data?.data || [];
+        if (list.length > 0) {
+          items.push({ id: "approval", title: `${list.length} 个单据待审批`, type: "审批", tagType: "danger", path: "/approval/list" });
+        }
+
+        // 待入库
+        const inb = await inboundAPI.list({ status: "approved", page: 1, page_size: 5 });
+        const inbTotal = inb.data?.data?.total || 0;
+        if (inbTotal > 0) {
+          items.push({ id: "inbound", title: `${inbTotal} 个入库单待执行入库`, type: "入库", tagType: "warning", path: "/inbound/list" });
+        }
+      } catch (e) {}
+      pendingItems.value = items;
+    };
+
+    onMounted(() => {
+      updateTime();
+      timer = setInterval(updateTime, 1000);
+      fetchStats();
+      fetchPending();
+    });
+
+    onBeforeUnmount(() => { if (timer) clearInterval(timer); });
+
+    return {
+      userName, greeting, currentDate, currentTime,
+      stats, quickActions, pendingItems, pendingCount,
+    };
+  },
+};
+</script>
+
+<style scoped>
+.dashboard { max-width: 1200px; }
+
+/* 欢迎横幅 */
+.welcome-banner {
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+  border-radius: 14px;
+  padding: 28px 32px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  color: #fff;
+}
+.welcome-text h2 { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+.welcome-text p { font-size: 14px; color: rgba(255,255,255,0.65); }
+.welcome-date { text-align: right; }
+.date { font-size: 15px; font-weight: 500; margin-bottom: 2px; }
+.time { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 2px; }
+
+/* 统计卡片 */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.stat-card {
+  background: #fff;
+  border-radius: 12px;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  border: 1px solid #f1f5f9;
+  transition: transform 0.15s, box-shadow 0.2s;
+}
+.stat-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.08); }
+.stat-icon {
+  width: 48px; height: 48px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  flex-shrink: 0;
+}
+.stat-body { flex: 1; min-width: 0; }
+.stat-label { font-size: 13px; color: #64748b; margin-bottom: 4px; }
+.stat-value { font-size: 26px; font-weight: 700; color: #0f172a; line-height: 1.2; }
+.stat-desc { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+
+/* 双栏布局 */
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+/* 快捷操作 */
+.action-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.action-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 20px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  background: #f8fafc;
+  border: 1px solid #f1f5f9;
+  transition: all 0.15s;
+  font-size: 13px;
+  color: #475569;
+}
+.action-item:hover { background: #eff6ff; border-color: #bfdbfe; transform: translateY(-1px); }
+
+/* 待办 */
+.card-header { display: flex; align-items: center; gap: 8px; }
+.pending-list { display: flex; flex-direction: column; gap: 4px; }
+.pending-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.pending-item:hover { background: #f8fafc; }
+.pending-text { flex: 1; font-size: 14px; color: #1e293b; }
+.pending-arrow { color: #94a3b8; font-size: 14px; }
+.empty-state { padding: 32px 0; text-align: center; color: #94a3b8; font-size: 15px; }
+
+@media (max-width: 900px) {
+  .stats-grid { grid-template-columns: repeat(2, 1fr); }
+  .dashboard-grid { grid-template-columns: 1fr; }
+  .action-grid { grid-template-columns: repeat(3, 1fr); }
+}
+</style>

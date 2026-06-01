@@ -1,0 +1,19 @@
+{
+  "name": "warehouse-management-system",
+  "version": "1.0.0",
+  "description": "本系统为大红柳滩矿区专用智能仓储管理系统，实现库房-货架-库位三级精准定位管理，支持多角色权限控制和领料审批流程。后端使用Python + FastAPI，前端包括微信小程序和Web管理后台，数据库为MySQL。",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "playwright": "^1.60.0"
+  }
+}

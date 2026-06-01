@@ -1,0 +1,75 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/login/login",
+    "pages/material-query/material-query",
+    "pages/inventory/inventory",
+    "pages/request/request",
+    "pages/return/return",
+    "pages/approval/approval",
+    "pages/scan-inbound/scan-inbound",
+    "pages/my-orders/my-orders",
+    "pages/notifications/notifications",
+    "pages/approval-detail/approval-detail",
+    "pages/material-detail/material-detail",
+    "pages/inventory-detail/inventory-detail",
+    "pages/scan-history/scan-history",
+    "pages/scan-detail/scan-detail"
+  ],
+  "window": {
+    "backgroundTextStyle": "light",
+    "navigationBarBackgroundColor": "#1a237e",
+    "navigationBarTitleText": "仓储管理系统",
+    "navigationBarTextStyle": "white"
+  },
+  "tabBar": {
+    "color": "#999999",
+    "selectedColor": "#1a237e",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "首页",
+        "iconPath": "assets/home.png",
+        "selectedIconPath": "assets/home-active.png"
+      },
+      {
+        "pagePath": "pages/material-query/material-query",
+        "text": "物资查询",
+        "iconPath": "assets/search.png",
+        "selectedIconPath": "assets/search-active.png"
+      },
+      {
+        "pagePath": "pages/inventory/inventory",
+        "text": "库存",
+        "iconPath": "assets/inventory.png",
+        "selectedIconPath": "assets/inventory-active.png"
+      },
+      {
+        "pagePath": "pages/approval/approval",
+        "text": "审批",
+        "iconPath": "assets/approval.png",
+        "selectedIconPath": "assets/approval-active.png"
+      },
+      {
+        "pagePath": "pages/my-orders/my-orders",
+        "text": "我的",
+        "iconPath": "assets/user.png",
+        "selectedIconPath": "assets/user-active.png"
+      }
+    ]
+  },
+  "permission": {
+    "scope.userLocation": {
+      "desc": "用于库存扫码定位"
+    }
+  },
+  "requiredBackgroundModes": ["audio", "location"],
+  "networkTimeout": {
+    "request": 10000,
+    "connectSocket": 10000,
+    "uploadFile": 10000,
+    "downloadFile": 10000
+  }
+}
