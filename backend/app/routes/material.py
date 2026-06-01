@@ -467,42 +467,6 @@ async def get_materials(
         raise HTTPException(status_code=500, detail=f"获取物资档案列表失败: {str(e)}")
 
 
-@router.get("/{material_id}", summary="获取物资档案详情")
-async def get_material_detail(
-    material_id: int = Path(..., description="物资ID"),
-    db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
-):
-    """获取物资档案详情"""
-    try:
-        # 权限检查
-        if not PermissionService.check_permission(current_user.id, "material:view", db):
-            logger.warning(f"无权限查看物资档案 | 用户ID: {current_user.id}")
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
-        
-        material = MaterialService.get_material_by_id(material_id, db)
-        if not material:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="物资不存在")
-        
-        # 获取库存预警信息
-        warning_info = MaterialService.check_inventory_warning(material_id, db)
-        
-        return APIResponse(
-            code=0,
-            message="获取物资档案详情成功",
-            data={
-                **material,
-                "inventory_warning": warning_info
-            }
-        )
-    
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"获取物资档案详情异常 | 物资ID: {material_id} | 错误: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"获取物资档案详情失败: {str(e)}")
-
-
 @router.get("/code/{code}", summary="根据物资编码获取物资档案")
 async def get_material_by_code(
     code: str = Path(..., description="物资编码"),
@@ -684,6 +648,32 @@ async def import_materials(
     except Exception as e:
         logger.error(f"导入物资档案异常 | 错误: {str(e)}")
         raise HTTPException(status_code=500, detail=f"导入物资档案失败: {str(e)}")
+
+
+@router.get("/{material_id}", summary="获取物资档案详情")
+async def get_material_detail(
+    material_id: int = Path(..., description="物资ID"),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user)
+):
+    """获取物资档案详情"""
+    try:
+        if not PermissionService.check_permission(current_user.id, "material:view", db):
+            logger.warning(f"无权限查看物资档案 | 用户ID: {current_user.id}")
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权限执行此操作")
+        material = MaterialService.get_material_by_id(material_id, db)
+        if not material:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="物资不存在")
+        warning_info = MaterialService.check_inventory_warning(material_id, db)
+        return APIResponse(
+            code=0, message="获取物资档案详情成功",
+            data={**material, "inventory_warning": warning_info}
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"获取物资档案详情异常 | 物资ID: {material_id} | 错误: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"获取物资档案详情失败: {str(e)}")
 
 
 @router.put("/{material_id}", summary="修改物资档案")
