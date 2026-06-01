@@ -88,7 +88,7 @@ class CurrentUserResponse(BaseModel):
     created_at: datetime = Field(..., description="创建时间")
     
     class Config:
-        orm_mode = True
+        from_attributes = True
         schema_extra = {
             "example": {
                 "id": 1,
