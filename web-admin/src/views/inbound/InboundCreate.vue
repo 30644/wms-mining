@@ -52,19 +52,6 @@
               <el-date-picker v-model="form.inbound_date" type="date" placeholder="请选择日期" style="width: 100%" value-format="YYYY-MM-DD" />
             </el-form-item>
           </el-col>
-          <el-col :span="8" v-if="form.inbound_type === 'procurement'">
-            <el-form-item label=" ">
-              <el-button type="warning" @click="toggleDirectIssue">
-                {{ showDirectIssue ? '取消直领' : '越库直领' }}
-              </el-button>
-              <span style="margin-left: 6px; font-size: 13px; color: #909399">点击后显示直领数量列和领用人</span>
-            </el-form-item>
-          </el-col>
-          <el-col :span="8" v-if="showDirectIssue">
-            <el-form-item label="领用人" prop="direct_issue_recipient">
-              <el-input v-model="form.direct_issue_recipient" placeholder="请输入领用人" clearable />
-            </el-form-item>
-          </el-col>
         </el-row>
       </el-form>
 
@@ -141,21 +128,14 @@
           <el-table-column label="到货数量" width="140">
             <template #default="{ row }">
               <div style="display: flex; align-items: center; gap: 4px;">
-                <el-input-number v-model="row.arrival_qty" :min="1" :step="1" controls-position="right" style="flex: 1" size="small" @change="(val) => { if (row.direct_issue_qty > val) row.direct_issue_qty = val; }" />
+                <el-input-number v-model="row.arrival_qty" :min="1" :step="1" controls-position="right" style="flex: 1" size="small" />
                 <span style="font-size: 13px; color: #606266; white-space: nowrap; min-width: 30px;">{{ row.unit || '件' }}</span>
-              </div>
-            </template>
-          </el-table-column>
-          <el-table-column label="直领数量" width="140" v-if="showDirectIssue">
-            <template #default="{ row }">
-              <div style="display: flex; align-items: center; gap: 4px;">
-                <el-input-number v-model="row.direct_issue_qty" :min="0" :max="row.arrival_qty" :step="1" controls-position="right" style="flex: 1" size="small" />
               </div>
             </template>
           </el-table-column>
           <el-table-column label="入库数量" width="120">
             <template #default="{ row }">
-              <span style="font-size: 14px; font-weight: 500; color: #409eff;">{{ Math.max(0, (row.arrival_qty || 0) - (row.direct_issue_qty || 0)) }}</span>
+              <span style="font-size: 14px; font-weight: 500; color: #409eff;">{{ row.arrival_qty || 0 }}</span>
             </template>
           </el-table-column>
           <el-table-column label="批次号" width="140">
@@ -312,10 +292,7 @@ export default {
       unit: "",
       arrival_qty: 1,
       batch_no: "",
-      direct_issue_qty: 0,
     });
-
-    const showDirectIssue = ref(false);
 
     // 推荐库位
     const recommendVisible = ref(false);
@@ -362,27 +339,12 @@ export default {
       recommendVisible.value = false;
     };
 
-    const toggleDirectIssue = () => {
-      showDirectIssue.value = !showDirectIssue.value;
-      if (!showDirectIssue.value) {
-        form.direct_issue_recipient = "";
-        form.items.forEach(item => { item.direct_issue_qty = 0; });
-      } else {
-        form.items.forEach(item => {
-          if (!item.direct_issue_qty || item.direct_issue_qty === 0) {
-            item.direct_issue_qty = item.arrival_qty;
-          }
-        });
-      }
-    };
-
     const form = reactive({
       inbound_type: "procurement",
       supplier_id: "",
       warehouse_id: "",
       source_warehouse_id: "",
       inbound_date: new Date().toISOString().split("T")[0],
-      direct_issue_recipient: "",
       items: [createItem()],
     });
 
@@ -648,16 +610,12 @@ export default {
       const supplier = supplierList.value.find((s) => s.id === form.supplier_id)?.supplier_name || "";
       const srcWh = warehouseList.value.find((w) => w.id === form.source_warehouse_id);
       const sourceWarehouse = srcWh?.warehouse_name || srcWh?.name || "";
-      const diQty = item.direct_issue_qty > 0 ? item.direct_issue_qty : 0;
       const payload = {
         inbound_type: form.inbound_type,
         quantity: item.arrival_qty,
         supplier: supplier || undefined,
         batch_info: item.batch_no || undefined,
         source_warehouse: sourceWarehouse || undefined,
-        is_direct_issue: diQty > 0,
-        direct_issue_quantity: diQty > 0 ? diQty : undefined,
-        direct_issue_recipient: diQty > 0 ? (form.direct_issue_recipient || undefined) : undefined,
       };
       if (item.material_id) {
         payload.material_id = item.material_id;
@@ -673,14 +631,6 @@ export default {
       (item) => item.material_code?.trim() || item.material_name?.trim()
     );
 
-    const checkDirectIssueRecipient = () => {
-      if (form.items.some(item => item.direct_issue_qty > 0) && !form.direct_issue_recipient?.trim()) {
-        ElMessage.warning("直领数量大于0时，必须填写领用人");
-        return false;
-      }
-      return true;
-    };
-
     const handleBack = () => router.back();
 
     const handleSave = async () => {
@@ -688,7 +638,6 @@ export default {
         await formRef.value.validate();
         const validItems = getValidItems();
         if (validItems.length === 0) { ElMessage.warning("请至少填写一项物料的编码或名称"); return; }
-        if (!checkDirectIssueRecipient()) return;
         for (const item of validItems) {
           await inboundAPI.create(buildItemPayload(item));
         }
@@ -707,7 +656,6 @@ export default {
         await formRef.value.validate();
         const validItems = getValidItems();
         if (validItems.length === 0) { ElMessage.warning("请至少填写一项物料的编码或名称"); return; }
-        if (!checkDirectIssueRecipient()) return;
         let successCount = 0;
         let failCount = 0;
         for (let i = 0; i < validItems.length; i++) {
@@ -753,8 +701,6 @@ export default {
       openCamera, stopCodeReader,
       importResultVisible, importResult, fileInputRef, importLoading,
       handleImportClick, onImportFileChange,
-      showDirectIssue,
-      toggleDirectIssue,
       recommendVisible, recommendData, recommendLoading,
       showLocationRecommend, handleRecommendSelect, confirmRecommendLocation,
     };
