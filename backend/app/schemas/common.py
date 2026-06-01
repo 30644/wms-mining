@@ -59,4 +59,4 @@ class OperationLog(BaseModel):
     created_at: str = Field(..., description="操作时间")
     
     class Config:
-        orm_mode = True
+        from_attributes = True

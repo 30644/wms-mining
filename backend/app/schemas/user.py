@@ -114,7 +114,7 @@ class UserResponse(BaseModel):
     updated_at: datetime = Field(..., description="更新时间")
     
     class Config:
-        orm_mode = True
+        from_attributes = True
         schema_extra = {
             "example": {
                 "id": 2,
@@ -162,7 +162,7 @@ class LoginLogResponse(BaseModel):
     error_message: Optional[str] = Field(None, description="错误信息")
     
     class Config:
-        orm_mode = True
+        from_attributes = True
 
 
 class RolePermissionResponse(BaseModel):
