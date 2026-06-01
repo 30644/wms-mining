@@ -451,11 +451,31 @@ export default {
       capturedImage.value = ''
       cameraKeyword.value = ''
       suggestKeywords.value = []
-      cameraReady.value = true
+      cameraError.value = ''
+      // Stop old stream and restart
       if (cameraStream) {
-        const video = cameraPreviewRef.value?.querySelector('video')
-        if (video) video.play()
+        cameraStream.getTracks().forEach(t => t.stop())
+        cameraStream = null
       }
+      navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 480 } },
+      }).then(stream => {
+        cameraStream = stream
+        cameraReady.value = true
+        const video = document.createElement('video')
+        video.setAttribute('playsinline', 'true')
+        video.setAttribute('autoplay', 'true')
+        video.style.width = '100%'
+        video.style.height = '100%'
+        video.style.objectFit = 'cover'
+        video.srcObject = stream
+        if (cameraPreviewRef.value) {
+          cameraPreviewRef.value.innerHTML = ''
+          cameraPreviewRef.value.appendChild(video)
+        }
+      }).catch(e => {
+        cameraError.value = '无法重新启动摄像头: ' + (e.message || '')
+      })
     }
 
     const usePhotoForAI = async () => {
