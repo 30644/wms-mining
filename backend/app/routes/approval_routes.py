@@ -66,35 +66,40 @@ def _get_pending_approvals(db: Session, current_user: User):
 
     # 入库单审批（到货审核员和库管都能看到）
     if PermissionService.check_role(current_user.id, 'receiving_inspector', db) or \
-       PermissionService.check_role(current_user.id, 'warehouse_manager', db):
+       PermissionService.check_role(current_user.id, 'warehouse_manager', db) or \
+       PermissionService.check_role(current_user.id, 'super_admin', db):
         approvals += _query_approvals(
             db, InboundOrder, 'pending_review', 'inbound', 'inbound',
             '到货单 {no} 验收', no_field='inbound_no', applicant_attr='operator',
         )
 
     # 库管领导审批领料申请
-    if PermissionService.check_role(current_user.id, 'warehouse_manager', db):
+    if PermissionService.check_role(current_user.id, 'warehouse_manager', db) or \
+       PermissionService.check_role(current_user.id, 'super_admin', db):
         approvals += _query_approvals(
             db, Request, 'pending_leader_review', 'request', 'outbound',
             '领料申请 {no}', no_field='request_no', applicant_attr='requester',
         )
 
     # 调拨单审批
-    if PermissionService.check_role(current_user.id, 'warehouse_manager', db):
+    if PermissionService.check_role(current_user.id, 'warehouse_manager', db) or \
+       PermissionService.check_role(current_user.id, 'super_admin', db):
         approvals += _query_approvals(
             db, TransferOrder, 'pending_approval', 'transfer', 'transfer',
             '调拨单 {no}', no_field='transfer_no',
         )
 
     # 报废单审批
-    if PermissionService.check_role(current_user.id, 'warehouse_manager', db):
+    if PermissionService.check_role(current_user.id, 'warehouse_manager', db) or \
+       PermissionService.check_role(current_user.id, 'super_admin', db):
         approvals += _query_approvals(
             db, ScrapOrder, 'pending_approval', 'scrap', 'scrap',
             '报废单 {no}', no_field='scrap_no',
         )
 
     # 退货单审批
-    if PermissionService.check_role(current_user.id, 'warehouse_manager', db):
+    if PermissionService.check_role(current_user.id, 'warehouse_manager', db) or \
+       PermissionService.check_role(current_user.id, 'super_admin', db):
         approvals += _query_approvals(
             db, ReturnOrder, 'pending_approval', 'return', 'return',
             '退货单 {no}', no_field='return_no',
@@ -380,6 +385,29 @@ async def approval_approve(
             if not success:
                 raise HTTPException(status_code=400, detail=msg)
             return APIResponse(code=0, message='操作成功', data={})
+        elif biz_type == 'transfer':
+            from app.services.transfer_service import TransferService
+            if action == 'approve':
+                success, msg = TransferService.approve_transfer_order(biz_id, db)
+            elif action == 'reject':
+                # reject not implemented for transfer yet
+                raise HTTPException(status_code=400, detail='调拨单暂不支持驳回')
+            else:
+                raise HTTPException(status_code=400, detail=f'无效的审批动作: {action}')
+            if not success:
+                raise HTTPException(status_code=400, detail=msg)
+            return APIResponse(code=0, message=msg)
+        elif biz_type == 'scrap':
+            from app.services.scrap_service import ScrapService
+            if action == 'approve':
+                success, msg = ScrapService.approve_scrap_order(biz_id, db)
+            elif action == 'reject':
+                raise HTTPException(status_code=400, detail='报废单暂不支持驳回')
+            else:
+                raise HTTPException(status_code=400, detail=f'无效的审批动作: {action}')
+            if not success:
+                raise HTTPException(status_code=400, detail=msg)
+            return APIResponse(code=0, message=msg)
         else:
             raise HTTPException(status_code=400, detail=f'不支持的审批类型: {biz_type}')
     except HTTPException:

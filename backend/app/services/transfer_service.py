@@ -55,7 +55,7 @@ class TransferService:
                 to_location_id=to_location_id,
                 reason=reason,
                 remark=remark,
-                status='pending' if submit else 'draft',
+                status='pending_approval' if submit else 'draft',
                 created_by=operator_id,
                 created_at=datetime.utcnow(),
                 updated_at=datetime.utcnow()
@@ -145,7 +145,7 @@ class TransferService:
         order = db.query(TransferOrder).filter(TransferOrder.id == order_id).first()
         if not order:
             return False, '调拨单不存在'
-        if order.status != 'pending':
+        if order.status != 'pending_approval':
             return False, '调拨单状态不允许审核'
         order.status = 'approved'
         order.updated_at = datetime.utcnow()
@@ -159,10 +159,10 @@ class TransferService:
             return False, '调拨单不存在'
         if order.status != 'draft':
             return False, '仅草稿状态的调拨单可提交'
-        order.status = 'pending'
+        order.status = 'pending_approval'
         order.updated_at = datetime.utcnow()
         db.commit()
-        return True, '调拨单提交成功'
+        return True, '调拨单提交成功，等待库管审批'
 
     @staticmethod
     def execute_transfer_order(order_id: int, db: Session) -> Tuple[bool, str]:
