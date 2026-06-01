@@ -113,7 +113,7 @@ AI_API_URL = "https://api.deepseek.com/chat/completions"
 AI_MODEL = "deepseek-chat"
 
 # ========== 通义千问视觉识别配置 ==========
-QWEN_API_KEY = ""
+QWEN_API_KEY = "sk-f91de9fdbd2c48d7a99c1cda410071d6"
 QWEN_API_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"
 QWEN_VL_MODEL = "qwen-vl-max"
 
