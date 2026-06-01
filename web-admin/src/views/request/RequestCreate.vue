@@ -37,6 +37,7 @@
                 placeholder="请选择申请人"
                 style="width: 100%"
                 @change="handleApplicantChange"
+                :loading="usersLoading"
               >
                 <el-option v-for="u in usersList" :key="u.id" :label="u.real_name + ' (' + u.role + ')'" :value="u.id" />
               </el-select>
@@ -510,7 +511,9 @@ export default {
       stockList.value = []
     }
 
+    const usersLoading = ref(false)
     const loadUsers = async () => {
+      usersLoading.value = true
       try {
         if (isSuperAdmin.value) {
           const res = await userAPI.list({ page: 1, page_size: 200 })
@@ -522,6 +525,8 @@ export default {
         }
       } catch (error) {
         console.error('加载用户列表失败', error)
+      } finally {
+        usersLoading.value = false
       }
     }
 
@@ -690,10 +695,13 @@ export default {
       } else {
         try {
           const info = store.user || safeStorage.getJSON('wms_user') || {}
-          if (info.id) {
+          if (info.id && usersList.value.some(u => u.id === info.id)) {
             form.applicant_id = info.id
             form.applicant_role = info.role || ''
             handleApplicantChange(info.id)
+          } else if (usersList.value.length > 0) {
+            form.applicant_id = usersList.value[0].id
+            handleApplicantChange(form.applicant_id)
           }
         } catch (e) { /* ignore */ }
       }
@@ -704,7 +712,7 @@ export default {
       isSuperAdmin, currentUser,
       pageTitle, showSave, showSubmit, isReadonly, getStatusType, getStatusName, getRoleName,
       showMaterialDialog, searchKeyword, searchResult, searchLoading, searched,
-      aiLoading, aiExpandedTerms, identifiedName, usersList,
+      aiLoading, aiExpandedTerms, identifiedName, usersList, usersLoading,
       handleSearchMaterial, handleAISearch, handleFileSelected,
       handleSelectMaterial, handleClearMaterial, handleOpenMaterialDialog,
       // 拍照识别
