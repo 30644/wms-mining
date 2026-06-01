@@ -10,8 +10,8 @@
       <div class="filter-tabs">
         <el-radio-group v-model="filterTab" size="small" @change="handleTabChange">
           <el-radio-button value="">全部</el-radio-button>
-          <el-radio-button value="approved">待入库</el-radio-button>
-          <el-radio-button value="pending_inbound_review">待入库审核</el-radio-button>
+          
+          
           <el-radio-button value="completed">已入库</el-radio-button>
         </el-radio-group>
       </div>
@@ -39,10 +39,10 @@
         </el-form-item>
         <el-form-item label="状态">
           <el-select v-model="searchForm.status" placeholder="请选择" clearable @change="loadData" style="width: 150px">
-            <el-option label="到货登记" value="draft" />
-            <el-option label="待审核" value="pending_review" />
-            <el-option label="审核通过" value="approved" />
-            <el-option label="待入库审核" value="pending_inbound_review" />
+            <el-option label="已登记" value="draft" />
+            <el-option label="待验收" value="pending_review" />
+            <el-option label="已验收" value="approved" />
+            
             <el-option label="已入库" value="completed" />
             <el-option label="审核驳回" value="rejected" />
             <el-option label="已取消" value="cancelled" />
@@ -112,7 +112,7 @@
         <el-table-column prop="status" label="状态" width="105" align="center" sortable :filters="[{text:'到货登记',value:'draft'},{text:'待审核',value:'pending_review'},{text:'审核通过',value:'approved'},{text:'待入库审核',value:'pending_inbound_review'},{text:'已入库',value:'completed'},{text:'审核驳回',value:'rejected'},{text:'已取消',value:'cancelled'}]" filter-placement="bottom">
           <template #default="{ row }">
             <el-tag :type="getStatusType(row.status)" size="small" effect="plain" round>
-              {{ row.status === 'completed' && row.direct_issue_quantity && row.quantity && Number(row.direct_issue_quantity) >= Number(row.quantity) ? '全部直领' : getStatusName(row.status) }}
+              {{ getStatusName(row.status) }}
             </el-tag>
           </template>
         </el-table-column>
