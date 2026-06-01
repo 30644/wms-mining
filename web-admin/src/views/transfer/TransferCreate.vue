@@ -173,7 +173,7 @@ export default {
       warehouseList.value = res.data?.list || res.data || [];
     };
     const loadMaterial = async () => {
-      const res = await materialAPI.list({ page: 1, page_size: 999 });
+      const res = await materialAPI.list({ page: 1, page_size: 100 });
       materialList.value = res.data?.list || res.data || [];
     };
     const loadInventory = async () => {

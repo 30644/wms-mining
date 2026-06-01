@@ -95,7 +95,7 @@ PASSWORD_REQUIRE_SPECIAL = False  # 特殊字符可选
 
 # ========== 分页配置 ==========
 DEFAULT_PAGE_SIZE = 20
-MAX_PAGE_SIZE = 100
+MAX_PAGE_SIZE = 10000
 
 # ========== 用友NC6.5对接配置 ==========
 NC_API_URL = os.getenv("NC_API_URL", "http://localhost:8080/nc-api")
