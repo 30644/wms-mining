@@ -46,6 +46,25 @@ const UserList = () => import("../views/system/UserList.vue");
 const RoleList = () => import("../views/system/RoleList.vue");
 const OperationLog = () => import("../views/system/OperationLog.vue");
 const Profile = () => import("../views/profile/Profile.vue");
+const ReportDashboard = () => import("../views/report/ReportDashboard.vue");
+const FullScreenDashboard = () => import("../views/report/FullScreenDashboard.vue");
+const DepartmentCost = () => import("../views/report/DepartmentCost.vue");
+const OutboundReport = () => import("../views/report/OutboundReport.vue");
+const TurnoverReport = () => import("../views/report/TurnoverReport.vue");
+const SlowMovingReport = () => import("../views/report/SlowMovingReport.vue");
+const WarehouseMap = () => import("../views/warehouse/WarehouseMap.vue");
+const LocationScanPick = () => import("../views/outbound/LocationScanPick.vue");
+const QuickRequisition = () => import("../views/outbound/QuickRequisition.vue");
+const PostApprovalList = () => import("../views/outbound/PostApprovalList.vue");
+const EmergencyMaterial = () => import("../views/inventory/EmergencyMaterial.vue");
+const EquipmentList = () => import("../views/equipment/EquipmentList.vue");
+const ProcurementCreate = () => import("../views/procurement/ProcurementCreate.vue");
+const ProcurementDashboard = () => import("../views/procurement/ProcurementDashboard.vue");
+const ProcurementList = () => import("../views/procurement/ProcurementList.vue");
+const RepairKitCreate = () => import("../views/repair_kit/RepairKitCreate.vue");
+const RepairKitList = () => import("../views/repair_kit/RepairKitList.vue");
+const DataBackup = () => import("../views/system/DataBackup.vue");
+const NotificationList = () => import("../views/system/NotificationList.vue");
 
 // 静态路由配置
 const staticRoutes = [
@@ -497,6 +516,145 @@ const businessRoutes = [
     name: "InventoryAge",
     component: InventoryAge,
     meta: { title: "库龄分析", requiresAuth: true, permission: "report:view" },
+  },
+  {
+    path: "/report/dashboard",
+    name: "ReportDashboard",
+    component: ReportDashboard,
+    meta: { title: "报表仪表盘", requiresAuth: true, permission: "report:view" },
+  },
+  {
+    path: "/report/fullscreen",
+    name: "FullScreenDashboard",
+    component: FullScreenDashboard,
+    meta: { title: "全屏数据大屏", requiresAuth: true, permission: "report:view" },
+  },
+  {
+    path: "/report/department-cost",
+    name: "DepartmentCost",
+    component: DepartmentCost,
+    meta: { title: "部门领料成本", requiresAuth: true, permission: "report:view" },
+  },
+  {
+    path: "/report/outbound",
+    name: "OutboundReport",
+    component: OutboundReport,
+    meta: { title: "出库分析报告", requiresAuth: true, permission: "report:view" },
+  },
+  {
+    path: "/report/turnover-detail",
+    name: "TurnoverReport",
+    component: TurnoverReport,
+    meta: { title: "周转率详情", requiresAuth: true, permission: "report:view" },
+  },
+  {
+    path: "/report/slow-moving-detail",
+    name: "SlowMovingReport",
+    component: SlowMovingReport,
+    meta: { title: "呆滞物料详情", requiresAuth: true, permission: "report:view" },
+  },
+  // 仓库地图
+  {
+    path: "/warehouse/map",
+    name: "WarehouseMap",
+    component: WarehouseMap,
+    meta: { title: "仓库地图", requiresAuth: true, permission: "warehouse:list" },
+  },
+  // 快捷操作
+  {
+    path: "/outbound/quick",
+    name: "QuickRequisition",
+    component: QuickRequisition,
+    meta: { title: "快速领料", requiresAuth: true, permission: "outbound:create" },
+  },
+  {
+    path: "/outbound/scan-pick",
+    name: "LocationScanPick",
+    component: LocationScanPick,
+    meta: { title: "扫码拣货", requiresAuth: true, permission: "outbound:create" },
+  },
+  {
+    path: "/outbound/post-approval",
+    name: "PostApprovalList",
+    component: PostApprovalList,
+    meta: { title: "出库后审批", requiresAuth: true, permission: "outbound:approve" },
+  },
+  // 应急物资
+  {
+    path: "/inventory/emergency",
+    name: "EmergencyMaterial",
+    component: EmergencyMaterial,
+    meta: { title: "应急物资", requiresAuth: true, permission: "inventory:query" },
+  },
+  // 设备管理
+  {
+    path: "/equipment",
+    name: "Equipment",
+    redirect: "/equipment/list",
+    meta: { title: "设备管理", requiresAuth: true },
+  },
+  {
+    path: "/equipment/list",
+    name: "EquipmentList",
+    component: EquipmentList,
+    meta: { title: "设备列表", requiresAuth: true, permission: "equipment:list" },
+  },
+  // 采购管理
+  {
+    path: "/procurement",
+    name: "Procurement",
+    redirect: "/procurement/dashboard",
+    meta: { title: "采购管理", requiresAuth: true },
+  },
+  {
+    path: "/procurement/dashboard",
+    name: "ProcurementDashboard",
+    component: ProcurementDashboard,
+    meta: { title: "采购面板", requiresAuth: true, permission: "purchase:list" },
+  },
+  {
+    path: "/procurement/list",
+    name: "ProcurementList",
+    component: ProcurementList,
+    meta: { title: "采购清单", requiresAuth: true, permission: "purchase:list" },
+  },
+  {
+    path: "/procurement/create",
+    name: "ProcurementCreate",
+    component: ProcurementCreate,
+    meta: { title: "创建采购单", requiresAuth: true, permission: "purchase:create" },
+  },
+  // 维修套包
+  {
+    path: "/repair-kit",
+    name: "RepairKit",
+    redirect: "/repair-kit/list",
+    meta: { title: "维修套包", requiresAuth: true },
+  },
+  {
+    path: "/repair-kit/list",
+    name: "RepairKitList",
+    component: RepairKitList,
+    meta: { title: "套包列表", requiresAuth: true, permission: "repair_kit:list" },
+  },
+  {
+    path: "/repair-kit/create",
+    name: "RepairKitCreate",
+    component: RepairKitCreate,
+    meta: { title: "创建套包", requiresAuth: true, permission: "repair_kit:create" },
+  },
+  // 系统工具
+  {
+    path: "/system/backup",
+    name: "DataBackup",
+    component: DataBackup,
+    meta: { title: "数据备份", requiresAuth: true, permission: "user:list" },
+  },
+  {
+    path: "/system/notification",
+    name: "NotificationList",
+    component: NotificationList,
+    meta: { title: "通知管理", requiresAuth: true, permission: "user:list" },
   },
   // NC同步
   {

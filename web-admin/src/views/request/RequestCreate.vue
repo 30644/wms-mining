@@ -214,7 +214,6 @@ import { Search, Camera, QuestionFilled } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { requestAPI, materialAPI, inventoryAPI, userAPI } from '@/api/services'
 import safeStorage from '@/utils/safeStorage'
-import safeStorage from '@/utils/safeStorage'
 
 export default {
   name: 'RequestCreate',
