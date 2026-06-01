@@ -479,6 +479,8 @@ export default {
       if (!kw) return
       showCameraDialog.value = false
       searchKeyword.value = kw
+      showMaterialDialog.value = true
+      await handleAISearch()
       await handleAISearch()
       showMaterialDialog.value = true
     }
@@ -734,7 +736,7 @@ export default {
       // 拍照识别
       showCameraDialog, cameraPreviewRef, cameraReady, cameraStarting, cameraError,
       capturedImage, cameraKeyword, suggestKeywords,
-      openCameraDialog, capturePhoto, retakePhoto, closeCamera, handleUploadClick,
+      openCameraDialog, capturePhoto, retakePhoto, pickKeyword, closeCamera, handleUploadClick,
       handleApplicantChange, handleApplicantBlur,
       handleBack, handleSave, handleSubmit,
       // 紧急领料
