@@ -6,8 +6,8 @@
           <span>物料列表</span>
           <div class="header-actions">
             <el-button type="primary" @click="handleAdd">新增物料</el-button>
-            <el-button @click="handleAutoFillVolume">填充体积</el-button>
-            <el-button @click="handleImport">导入</el-button>
+            <input ref="importFileRef" type="file" accept=".csv" style="display:none" @change="onImportFileChange" />
+            <el-button @click="$refs.importFileRef.click()">导入</el-button>
             <el-button @click="handleExport">导出</el-button>
           </div>
         </div>
@@ -271,26 +271,25 @@ export default {
       loadData()
     }
     
-    const handleAutoFillVolume = async () => {
+    const onImportFileChange = async (e) => {
+      const file = e.target.files?.[0]
+      if (!file) return
+      if (!file.name.endsWith('.csv')) {
+        ElMessage.error('请上传CSV文件')
+        return
+      }
       try {
-        await ElMessageBox.confirm(
-          '将所有体积为0的物料统一设为 0.001 m³，以便库位容量图正确显示？',
-          '填充体积',
-          { type: 'warning', confirmButtonText: '确定填充' }
-        )
-        const res = await materialAPI.autoFillVolume({ default_volume: 0.001 })
-        ElMessage.success(res.message || `已更新 ${res.data?.updated_count} 个物料`)
+        const formData = new FormData()
+        formData.append('file', file)
+        const res = await materialAPI.importExcel(formData)
+        ElMessage.success(res.message || `成功导入 ${res.data?.imported || 0} 条`)
         loadData()
       } catch (error) {
-        if (error !== 'cancel') {
-          const msg = error?.response?.data?.detail || error?.message || '操作失败'
-          ElMessage.error(msg)
-        }
+        const msg = error?.response?.data?.detail || error?.message || '导入失败'
+        ElMessage.error(msg)
+      } finally {
+        e.target.value = ''
       }
-    }
-    
-    const handleImport = () => {
-      ElMessage.info("导入功能：请使用Excel文件导入物料数据")
     }
 
     const handleExport = async () => {
@@ -331,9 +330,8 @@ export default {
       handleDelete,
       handleSubmit,
       handleReset,
-      handleImport,
+      onImportFileChange,
       handleExport,
-      handleAutoFillVolume
     }
   }
 }
