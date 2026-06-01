@@ -172,22 +172,26 @@ export default {
       warehouseList.value = res.data?.list || res.data || [];
     };
     const loadInventory = async () => {
-      if (!form.from_warehouse_id) return;
-      const res = await inventoryAPI.query({
-        warehouse_id: form.from_warehouse_id,
-        page: 1,
-        page_size: 200,
-      });
-      inventoryList.value = res.data?.list || res.data || [];
-      // Build material options from inventory items
-      materialList.value = inventoryList.value.map((i) => ({
-        id: i.material_id,
-        material_code: i.material_code,
-        material_name: i.material_name,
-        specification: i.specification || i.material_spec,
-        unit: i.unit || i.material_unit,
-        available_quantity: i.available_quantity || i.quantity || 0,
-      }));
+      if (!form.from_warehouse_id) { materialList.value = []; return; }
+      try {
+        const res = await inventoryAPI.query({
+          warehouse_id: form.from_warehouse_id,
+          page: 1,
+          page_size: 200,
+        });
+        inventoryList.value = res.data?.list || res.data || [];
+        materialList.value = inventoryList.value.map((i) => ({
+          id: i.material_id,
+          material_code: i.material_code,
+          material_name: i.material_name,
+          specification: i.specification || i.material_spec || '',
+          unit: i.unit || i.material_unit || '',
+          available_quantity: i.available_quantity || i.quantity || 0,
+        }));
+      } catch (e) {
+        ElMessage.error('加载库存失败: ' + (e?.message || ''));
+        materialList.value = [];
+      }
     };
     const getAvailableStock = (materialId) => {
       const inv = inventoryList.value.find((i) => i.material_id === materialId);
