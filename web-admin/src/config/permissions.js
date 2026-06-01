@@ -301,7 +301,7 @@ export const MENU_CONFIG = [
   {
     path: "/inbound/list",
     name: "InboundList",
-    title: "入库单列表",
+    title: "到货入库",
     icon: "Bottom",
     roles: [
       ROLES.SUPER_ADMIN,
@@ -310,17 +310,6 @@ export const MENU_CONFIG = [
       ROLES.RECEIVING_INSPECTOR,
       ROLES.PROCUREMENT,
       ROLES.FINANCE,
-    ],
-  },
-  {
-    path: "/inbound/create",
-    name: "InboundCreate",
-    title: "到货登记",
-    icon: "Goods",
-    roles: [
-      ROLES.SUPER_ADMIN,
-      ROLES.WAREHOUSE_MANAGER,
-      ROLES.WAREHOUSE_OPERATOR,
     ],
   },
   {
