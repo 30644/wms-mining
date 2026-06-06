@@ -193,8 +193,10 @@ export default {
       if (!form.warehouse_id) { materialList.value = []; filteredMaterialList.value = []; return; }
       try {
         const res = await inventoryAPI.query({ warehouse_id: form.warehouse_id, page: 1, page_size: 200 });
-        inventoryList.value = res.data?.list || res.data || [];
-        materialList.value = inventoryList.value.map((i) => ({
+        const data = res?.data || res;
+        const list = data?.list || [];
+        inventoryList.value = list;
+        materialList.value = list.map((i) => ({
           id: i.material_id,
           material_code: i.material_code,
           material_name: i.material_name,
@@ -203,7 +205,10 @@ export default {
           available_quantity: i.available_quantity || i.quantity || 0,
         }));
         filterMaterialList();
-      } catch (e) { materialList.value = []; filteredMaterialList.value = []; }
+      } catch (e) {
+        console.error('加载库存失败', e);
+        materialList.value = []; filteredMaterialList.value = [];
+      }
     };
     const filterMaterialList = () => {
       const kw = (materialSearch.value || '').toLowerCase();
