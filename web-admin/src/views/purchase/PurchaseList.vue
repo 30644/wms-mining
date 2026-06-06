@@ -55,13 +55,9 @@
           <template #default="{ row }">
             <el-button size="small" type="primary" link @click="handleDetail(row)">详情</el-button>
             <el-button
-              v-if="row.status === 'approved' && hasPermission('purchase:execute')"
+              v-if="row.status === 'approved'"
               size="small" type="success" link @click="handleExecute(row)"
             >确认采购</el-button>
-            <el-button
-              v-if="['draft','pending_team_leader','pending_technical','pending_auditor','approved'].includes(row.status) && hasPermission('purchase:cancel')"
-              size="small" type="danger" link @click="handleCancel(row)"
-            >作废</el-button>
           </template>
         </el-table-column>
       </el-table>
