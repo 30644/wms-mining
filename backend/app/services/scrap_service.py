@@ -158,7 +158,9 @@ class ScrapService:
         order.status = 'approved'
         order.updated_at = beijing_now()
         db.commit()
-        return True, '报损单审核成功'
+        # 审核通过后自动执行
+        success, exec_msg = ScrapService.execute_scrap_order(order_id, db)
+        return True, '报损单审核通过并已执行' if success else f'审核通过但执行失败: {exec_msg}'
 
     @staticmethod
     def submit_scrap_order(order_id: int, db: Session) -> Tuple[bool, str]:

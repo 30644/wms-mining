@@ -159,7 +159,8 @@ class ReturnService:
         order.status = 'approved'
         order.updated_at = beijing_now()
         db.commit()
-        return True, '退货单审核成功'
+        success, exec_msg = ReturnService.execute_return_order(order_id, db)
+        return True, '退货单审核通过并已执行' if success else f'审核通过但执行失败: {exec_msg}'
 
     @staticmethod
     def submit_return_order(order_id: int, db: Session) -> Tuple[bool, str]:
