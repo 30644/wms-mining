@@ -45,14 +45,14 @@
         <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
             <el-button type="primary" link @click="handleView(row)"
-              >查看</el-button
+              >详情</el-button
             >
             <el-button
-              type="success"
+              type="danger"
               link
-              @click="handleApprove(row)"
-              v-if="row.status === 'pending'"
-              >审核</el-button
+              @click="handleCancel(row)"
+              v-if="row.status === 'draft'"
+              >取消</el-button
             >
           </template>
         </el-table-column>
@@ -113,6 +113,14 @@ export default {
     const handleView = (row) => {
       ElMessage.info("查看退货单功能开发中");
     };
+    const handleCancel = async (row) => {
+      try {
+        await ElMessageBox.confirm("确定取消该退货单吗？", "提示", { type: "warning" })
+        await returnAPI.cancel(row.id)
+        ElMessage.success("已取消")
+        loadData()
+      } catch (e) { if (e !== 'cancel') console.error(e) }
+    };
     const handleApprove = async (row) => {
       try {
         await ElMessageBox.confirm("确定审核通过该退货单吗？", "提示", {
@@ -142,7 +150,7 @@ export default {
       loadData,
       handleAdd,
       handleView,
-      handleApprove,
+      handleCancel,
       handleReset,
     };
   },

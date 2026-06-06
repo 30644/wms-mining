@@ -47,14 +47,14 @@
         <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
             <el-button type="primary" link @click="handleView(row)"
-              >查看</el-button
+              >详情</el-button
             >
             <el-button
-              type="success"
+              type="danger"
               link
-              @click="handleApprove(row)"
-              v-if="row.status === 'pending'"
-              >审核</el-button
+              @click="handleCancel(row)"
+              v-if="row.status === 'draft'"
+              >取消</el-button
             >
           </template>
         </el-table-column>
@@ -136,6 +136,14 @@ export default {
     };
     const detailVisible = ref(false)
     const detail = ref(null)
+    const handleCancel = async (row) => {
+      try {
+        await ElMessageBox.confirm("确定取消该报损单吗？", "提示", { type: "warning" })
+        await scrapAPI.cancel(row.id)
+        ElMessage.success("已取消")
+        loadData()
+      } catch (e) { if (e !== 'cancel') console.error(e) }
+    }
     const handleView = async (row) => {
       try {
         const res = await scrapAPI.getDetail(row.id)
@@ -174,7 +182,7 @@ export default {
       loadData,
       handleAdd,
       handleView,
-      handleApprove,
+      handleCancel,
       handleReset,
       detailVisible,
       detail,
