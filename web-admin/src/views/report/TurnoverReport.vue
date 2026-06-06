@@ -3,11 +3,17 @@
     <el-card>
       <template #header>
         <div class="card-header">
-          <span>库存周转率分析</span>
+          <span>库存分析（周转率 · 呆滞 · 库龄）</span>
         </div>
       </template>
 
-      <el-form :inline="true" :model="form" class="search-form">
+      <el-tabs v-model="activeTab" @tab-change="loadData">
+        <el-tab-pane label="周转率分析" name="turnover" />
+        <el-tab-pane label="呆滞物料" name="slow" />
+        <el-tab-pane label="库龄分析" name="age" />
+      </el-tabs>
+
+      <el-form :inline="true" :model="form" class="search-form" v-if="activeTab === 'turnover'">
         <el-form-item label="周期天数">
           <el-input-number v-model="form.period_days" :min="7" :max="365" :step="7" style="width:140px" />
         </el-form-item>

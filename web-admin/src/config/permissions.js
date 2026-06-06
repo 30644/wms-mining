@@ -480,24 +480,7 @@ export const MENU_CONFIG = [
         title: "出库分析报告",
         roles: [ROLES.SUPER_ADMIN, ROLES.WAREHOUSE_MANAGER, ROLES.FINANCE],
       },
-      {
-        path: "/report/turnover",
-        name: "InventoryTurnover",
-        title: "周转率分析",
-        roles: [ROLES.SUPER_ADMIN, ROLES.WAREHOUSE_MANAGER, ROLES.FINANCE, ROLES.VIEWER],
-      },
-      {
-        path: "/report/slow-moving",
-        name: "SlowMoving",
-        title: "呆滞物料",
-        roles: [ROLES.SUPER_ADMIN, ROLES.WAREHOUSE_MANAGER, ROLES.FINANCE],
-      },
-      {
-        path: "/report/inventory-age",
-        name: "InventoryAge",
-        title: "库龄分析",
-        roles: [ROLES.SUPER_ADMIN, ROLES.WAREHOUSE_MANAGER, ROLES.FINANCE],
-      },
+      { path: "/report/turnover", name: "InventoryTurnover", title: "库存分析", roles: [ROLES.SUPER_ADMIN, ROLES.WAREHOUSE_MANAGER, ROLES.FINANCE, ROLES.VIEWER] },
       {
         path: "/report/reconciliation",
         name: "DataReconciliation",
