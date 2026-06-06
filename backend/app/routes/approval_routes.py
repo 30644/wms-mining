@@ -32,6 +32,18 @@ def _query_approvals(db: Session, model, status_filter, id_prefix, biz_type,
                 applicant = getattr(rel, 'real_name', None) or getattr(rel, 'name', '')
             created = o.created_at
             mat = getattr(o, 'material', None)
+            # 支持 items 关联（调拨单、报废单等）
+            items = getattr(o, 'items', None)
+            if not mat and items and len(items) > 0:
+                mat = items[0].material
+            total_qty = 0
+            material_names = []
+            if items:
+                for item in items:
+                    qty = float(getattr(item, 'quantity', 0) or 0)
+                    total_qty += qty
+                    if item.material:
+                        material_names.append(item.material.name or '')
             base = {
                 'id': f"{id_prefix}_{o.id}", 'type': biz_type,
                 'business_no': no,
@@ -40,10 +52,10 @@ def _query_approvals(db: Session, model, status_filter, id_prefix, biz_type,
                 'apply_date': created.isoformat()[:10] if created else '',
                 'created_at': created.isoformat() if created else '',
                 'status': 'pending', 'current_approver': '待审批',
-                'material_name': mat.name if mat else None,
+                'material_name': ', '.join(material_names[:3]) if material_names else (mat.name if mat else None),
                 'specification_text': getattr(o, 'specification_text', None) or (mat.specification if mat else None),
                 'unit_text': getattr(o, 'unit_text', None) or (mat.unit if mat else None),
-                'quantity': float(getattr(o, 'quantity', 0) or 0),
+                'quantity': float(total_qty) if total_qty > 0 else float(getattr(o, 'quantity', 0) or 0),
             }
             # 直接领用补充字段
             di_qty = getattr(o, 'direct_issue_quantity', None)
