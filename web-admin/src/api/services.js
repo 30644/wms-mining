@@ -456,8 +456,12 @@ export const reportAPI = {
     service.get("/api/report/outbound-summary", { params }),
   // 呆滞物料
   getSlowMoving: (params) => service.get("/api/report/slow-moving", { params }),
-  getDataReconciliation: (params) =>
-    service.get("/api/report/reconciliation", { params }),
+  getDataReconciliation: (params) => {
+    const clean = {}
+    if (params.warehouse_id) clean.warehouse_id = params.warehouse_id
+    if (params.month) clean.month = params.month
+    return service.get("/api/report/reconciliation", { params: clean })
+  },
   syncNCData: (params) => service.post("/api/report/sync-nc", params),
   // 库龄分析
   getInventoryAge: (params) =>
