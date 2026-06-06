@@ -471,7 +471,7 @@ export const MENU_CONFIG = [
       {
         path: "/report/department-cost",
         name: "DepartmentCost",
-        title: "部门领料成本",
+        title: "成本分析",
         roles: [ROLES.SUPER_ADMIN, ROLES.WAREHOUSE_MANAGER, ROLES.FINANCE],
       },
       {

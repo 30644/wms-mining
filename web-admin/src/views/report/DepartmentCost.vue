@@ -2,7 +2,7 @@
   <div class="dept-cost">
     <el-card>
       <template #header>
-        <div class="card-header"><span>部门领料金额分析</span></div>
+        <div class="card-header"><span>成本分析</span></div>
       </template>
 
       <el-form :inline="true" :model="form" class="search-form">
@@ -98,7 +98,7 @@ export default {
             color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
               { offset: 0, color: '#409eff' }, { offset: 1, color: '#67c23a' }
             ]),
-            borderRadius: [0, 4, 4, 0],
+            borderRadius: [6, 6, 6, 6],
           },
         }]
       })
