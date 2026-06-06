@@ -166,8 +166,6 @@ export default {
         (m.material_code||'').toLowerCase().includes(kw) || (m.material_name||'').toLowerCase().includes(kw)
       ) : [...materialList.value];
     };
-      const res = await supplierAPI.list({ page: 1, page_size: 100 });
-    };
     const handleMaterialChange = (index) => {
       const item = form.items[index];
       const material = materialList.value.find(m => m.id === item.material_id);
