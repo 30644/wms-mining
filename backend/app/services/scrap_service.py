@@ -125,15 +125,21 @@ class ScrapService:
             'id': order.id,
             'order_no': order.scrap_no,
             'warehouse_id': order.warehouse_id,
+            'warehouse_name': order.warehouse.name if order.warehouse else None,
             'scrap_date': order.scrap_date.strftime('%Y-%m-%d'),
             'reason': order.reason,
             'remark': order.remark,
             'status': order.status,
             'total_amount': float(order.total_amount or 0),
+            'total_quantity': float(sum(item.quantity for item in order.items)),
+            'creator_name': order.creator.real_name if order.creator else None,
+            'create_time': order.created_at.strftime('%Y-%m-%d %H:%M:%S'),
             'items': [
                 {
                     'material_id': item.material_id,
                     'material_name': item.material.name if item.material else None,
+                    'specification': item.material.specification if item.material else '',
+                    'unit': item.material.unit if item.material else '',
                     'quantity': float(item.quantity),
                     'unit_price': float(item.unit_price or 0),
                     'total_price': float(item.total_price or 0)
