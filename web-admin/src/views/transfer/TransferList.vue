@@ -17,7 +17,7 @@
         </el-form-item>
         <el-form-item label="状态">
           <el-select v-model="searchForm.status" placeholder="请选择" clearable style="width: 150px" @change="loadData">
-            <el-option label="待审核" value="pending" />
+            <el-option label="待审核" value="pending_approval" />
             <el-option label="已审核" value="approved" />
             <el-option label="已完成" value="completed" />
             <el-option label="已取消" value="cancelled" />
@@ -34,7 +34,7 @@
         <el-table-column prop="from_warehouse_name" label="调出仓库" width="120" sortable />
         <el-table-column prop="to_warehouse_name" label="调入仓库" width="120" sortable />
         <el-table-column prop="total_quantity" label="总数量" width="80" sortable />
-        <el-table-column prop="status" label="状态" width="80" sortable :filters="[{text:'待审核',value:'pending'},{text:'已审核',value:'approved'},{text:'已完成',value:'completed'},{text:'已取消',value:'cancelled'}]" filter-placement="bottom">
+        <el-table-column prop="status" label="状态" width="80" sortable :filters="[{text:'待审核',value:'pending_approval'},{text:'已审核',value:'approved'},{text:'已完成',value:'completed'},{text:'已取消',value:'cancelled'}]" filter-placement="bottom">
           <template #default="{ row }">
             <el-tag :type="getStatusType(row.status)" size="small">{{
               getStatusName(row.status)
@@ -52,7 +52,7 @@
               type="success"
               link
               @click="handleApprove(row)"
-              v-if="row.status === 'pending'"
+              v-if="row.status === 'pending_approval'"
               >审核</el-button
             >
             <el-button
@@ -66,7 +66,7 @@
               type="danger"
               link
               @click="handleCancel(row)"
-              v-if="row.status === 'pending'"
+              v-if="row.status === 'pending_approval'"
               >取消</el-button
             >
           </template>
@@ -82,6 +82,28 @@
         @current-change="loadData"
       />
     </el-card>
+
+    <el-dialog v-model="detailVisible" title="调拨单详情" width="650px">
+      <el-descriptions :column="2" border v-if="detail">
+        <el-descriptions-item label="调拨单号">{{ detail.order_no }}</el-descriptions-item>
+        <el-descriptions-item label="状态">{{ getStatusName(detail.status) }}</el-descriptions-item>
+        <el-descriptions-item label="调出仓库">{{ detail.from_warehouse_name }}</el-descriptions-item>
+        <el-descriptions-item label="调入仓库">{{ detail.to_warehouse_name }}</el-descriptions-item>
+        <el-descriptions-item label="创建人">{{ detail.creator_name }}</el-descriptions-item>
+        <el-descriptions-item label="创建时间">{{ detail.create_time }}</el-descriptions-item>
+        <el-descriptions-item label="调拨原因" :span="2">{{ detail.reason || '-' }}</el-descriptions-item>
+      </el-descriptions>
+      <el-divider>调拨明细</el-divider>
+      <el-table :data="detail?.items || []" border size="small">
+        <el-table-column prop="material_name" label="物料名称" min-width="130" />
+        <el-table-column prop="specification" label="规格" width="100" />
+        <el-table-column prop="unit" label="单位" width="60" />
+        <el-table-column prop="quantity" label="数量" width="80" align="right" />
+      </el-table>
+      <template #footer>
+        <el-button @click="detailVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -139,8 +161,16 @@ export default {
     const handleAdd = () => {
       router.push("/transfer/create");
     };
-    const handleView = (row) => {
-      ElMessage.info("查看调拨单功能开发中");
+    const detailVisible = ref(false)
+    const detail = ref(null)
+    const handleView = async (row) => {
+      try {
+        const res = await transferAPI.getDetail(row.id)
+        detail.value = res.data || res
+        detailVisible.value = true
+      } catch (e) {
+        ElMessage.error('加载详情失败')
+      }
     };
     const handleApprove = async (row) => {
       try {
@@ -200,6 +230,8 @@ export default {
       handleExecute,
       handleCancel,
       handleReset,
+      detailVisible,
+      detail,
     };
   },
 };
