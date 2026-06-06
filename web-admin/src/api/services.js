@@ -488,7 +488,7 @@ export const reportAPI = {
   procurementOntime: () => service.get("/api/report/procurement-ontime"),
   procurementCycle: (params) => service.get("/api/report/procurement-cycle", { params }),
   inventoryValue: (params) => service.get("/api/report/inventory-value", { params }),
-  calendarHeatmap: (year, month) => service.get("/api/report/calendar-heatmap", { params: { year, month } }),
+  calendarHeatmap: (params) => service.get("/api/report/calendar-heatmap", { params }),
   departmentCost: (params) => service.get("/api/report/department-cost", { params }),
 };
 
