@@ -124,13 +124,20 @@ class ReturnService:
             'supplier_id': order.supplier_id,
             'warehouse_id': order.warehouse_id,
             'return_date': order.return_date.strftime('%Y-%m-%d'),
+            'supplier_name': order.supplier.supplier_name if order.supplier else None,
+            'warehouse_name': order.warehouse.name if order.warehouse else None,
             'reason': order.reason,
             'remark': order.remark,
             'status': order.status,
+            'total_quantity': float(sum(item.quantity for item in order.items)),
+            'creator_name': order.creator.real_name if order.creator else None,
+            'create_time': order.created_at.strftime('%Y-%m-%d %H:%M:%S'),
             'items': [
                 {
                     'material_id': item.material_id,
                     'material_name': item.material.name if item.material else None,
+                    'specification': item.material.specification if item.material else '',
+                    'unit': item.material.unit if item.material else '',
                     'quantity': float(item.quantity)
                 }
                 for item in order.items
