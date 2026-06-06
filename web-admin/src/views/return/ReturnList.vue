@@ -67,6 +67,28 @@
         @current-change="loadData"
       />
     </el-card>
+
+    <el-dialog v-model="detailVisible" title="退货单详情" width="650px">
+      <el-descriptions :column="2" border v-if="detail">
+        <el-descriptions-item label="退货单号">{{ detail.order_no }}</el-descriptions-item>
+        <el-descriptions-item label="状态">{{ getStatusName(detail.status) }}</el-descriptions-item>
+        <el-descriptions-item label="仓库">{{ detail.warehouse_name }}</el-descriptions-item>
+        <el-descriptions-item label="供应商">{{ detail.supplier_name }}</el-descriptions-item>
+        <el-descriptions-item label="创建人">{{ detail.creator_name }}</el-descriptions-item>
+        <el-descriptions-item label="创建时间">{{ detail.create_time }}</el-descriptions-item>
+        <el-descriptions-item label="退货原因" :span="2">{{ detail.reason || '-' }}</el-descriptions-item>
+      </el-descriptions>
+      <el-divider>退货明细</el-divider>
+      <el-table :data="detail?.items || []" border size="small">
+        <el-table-column prop="material_name" label="物料名称" min-width="130" />
+        <el-table-column prop="specification" label="规格" width="100" />
+        <el-table-column prop="unit" label="单位" width="60" />
+        <el-table-column prop="quantity" label="数量" width="80" align="right" />
+      </el-table>
+      <template #footer>
+        <el-button @click="detailVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -110,8 +132,16 @@ export default {
     const handleAdd = () => {
       router.push("/return/create");
     };
-    const handleView = (row) => {
-      ElMessage.info("查看退货单功能开发中");
+    const detailVisible = ref(false)
+    const detail = ref(null)
+    const handleView = async (row) => {
+      try {
+        const res = await returnAPI.getDetail(row.id)
+        detail.value = res.data || res
+        detailVisible.value = true
+      } catch (e) {
+        ElMessage.error('加载详情失败')
+      }
     };
     const handleCancel = async (row) => {
       try {
@@ -151,6 +181,8 @@ export default {
       handleAdd,
       handleView,
       handleCancel,
+      detailVisible,
+      detail,
       handleReset,
     };
   },
