@@ -134,7 +134,7 @@
 </template>
 
 <script>
-import { ref, reactive, computed, onMounted } from "vue";
+import { ref, reactive, computed, onMounted, watch } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { ElMessage } from "element-plus";
 import {
@@ -224,6 +224,9 @@ export default {
       form.items = [];
       loadInventory();
     };
+    watch(() => form.warehouse_id, () => {
+      if (form.warehouse_id) loadInventory();
+    });
     const handleMaterialChange = (index) => {
       const item = form.items[index];
       const material = materialList.value.find(m => m.id === item.material_id);
