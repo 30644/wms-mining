@@ -50,7 +50,7 @@ class ScrapService:
                 scrap_date=scrap_date_dt,
                 reason=reason,
                 remark=remark,
-                status='pending' if submit else 'draft',
+                status='pending_approval' if submit else 'draft',
                 created_by=operator_id,
                 total_amount=Decimal('0'),
                 created_at=beijing_now(),
@@ -147,7 +147,7 @@ class ScrapService:
         order = db.query(ScrapOrder).filter(ScrapOrder.id == order_id).first()
         if not order:
             return False, '报损单不存在'
-        if order.status != 'pending':
+        if order.status != 'pending_approval':
             return False, '报损单状态不允许审核'
         order.status = 'approved'
         order.updated_at = beijing_now()
@@ -161,7 +161,7 @@ class ScrapService:
             return False, '报损单不存在'
         if order.status != 'draft':
             return False, '仅草稿状态的报损单可提交'
-        order.status = 'pending'
+        order.status = 'pending_approval'
         order.updated_at = beijing_now()
         db.commit()
         return True, '报损单提交成功'
@@ -229,7 +229,7 @@ class ScrapService:
         order = db.query(ScrapOrder).filter(ScrapOrder.id == order_id).first()
         if not order:
             return False, '报损单不存在'
-        if order.status not in ['draft', 'pending']:
+        if order.status not in ['draft', 'pending_approval']:
             return False, '报损单状态不允许取消'
         order.status = 'cancelled'
         order.updated_at = beijing_now()
