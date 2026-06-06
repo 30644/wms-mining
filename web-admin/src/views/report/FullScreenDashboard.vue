@@ -436,7 +436,7 @@ export default {
   padding-left: 10px; border-left: 3px solid #409eff;
 }
 .fs-panel-hint { font-size: 11px; color: #909399; }
-.fs-chart { height: 320px; width: 100%; }
+.fs-chart { height: 320px; width: 100%; border-radius: 12px; overflow: hidden; }
 
 /* ===== 跑马灯 ===== */
 .fs-marquee {
