@@ -97,7 +97,7 @@
               <el-input-number
                 v-model="row.quantity"
                 :min="1"
-                :max="getAvailableStock(row.material_id)"
+                :max="Math.max(1, getAvailableStock(row.material_id))"
                 :step="1"
                 controls-position="right"
                 style="width: 100%"
