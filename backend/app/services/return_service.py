@@ -29,7 +29,7 @@ class ReturnService:
     def create_return_order(
         supplier_id: int,
         warehouse_id: int,
-        return_date: str,
+        return_date: Optional[str] = None,
         reason: Optional[str],
         remark: Optional[str],
         items: List[Dict],
@@ -46,7 +46,7 @@ class ReturnService:
                 return False, '供应商不存在', None
             if not items or len(items) == 0:
                 return False, '请添加退货明细', None
-            return_date_dt = datetime.fromisoformat(return_date)
+            return_date_dt = datetime.fromisoformat(return_date) if return_date else beijing_now()
             order = ReturnOrder(
                 return_no=ReturnService.generate_return_no(db),
                 supplier_id=supplier_id,

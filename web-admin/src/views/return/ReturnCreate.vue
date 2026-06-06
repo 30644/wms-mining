@@ -47,19 +47,6 @@
             </el-form-item>
           </el-col>
         </el-row>
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="退货日期" prop="return_date">
-              <el-date-picker
-                v-model="form.return_date"
-                type="date"
-                placeholder="请选择日期"
-                style="width: 100%"
-                value-format="YYYY-MM-DD"
-              />
-            </el-form-item>
-          </el-col>
-        </el-row>
         <el-form-item label="退货原因" prop="reason">
           <el-input
             v-model="form.reason"
@@ -80,7 +67,8 @@
         <el-divider content-position="left">退货明细</el-divider>
 
         <div class="toolbar">
-          <el-button type="primary" @click="handleAddRow">添加物料</el-button>
+          <el-input v-model="materialSearch" placeholder="搜索物料编码/名称" clearable style="width: 260px" @input="filterMaterialList" :disabled="!form.warehouse_id" />
+          <el-button type="primary" @click="handleAddRow" :disabled="!form.warehouse_id">添加物料</el-button>
         </div>
         <el-table :data="form.items" border stripe>
           <el-table-column type="index" label="序号" width="60" />
@@ -94,7 +82,7 @@
                 @change="handleMaterialChange($index)"
               >
                 <el-option
-                  v-for="item in materialList"
+                  v-for="item in filteredMaterialList"
                   :key="item.id"
                   :label="`${item.material_code} - ${item.material_name}`"
                   :value="item.id"
@@ -157,7 +145,6 @@ export default {
     const form = reactive({
       supplier_id: "",
       warehouse_id: "",
-      return_date: new Date().toISOString().split("T")[0],
       reason: "",
       remark: "",
       items: [],
@@ -168,9 +155,6 @@ export default {
       ],
       warehouse_id: [
         { required: true, message: "请选择仓库", trigger: "change" },
-      ],
-      return_date: [
-        { required: true, message: "请选择退货日期", trigger: "change" },
       ],
       reason: [{ required: true, message: "请输入退货原因", trigger: "blur" }],
     };
@@ -259,7 +243,7 @@ export default {
       form,
       rules,
       warehouseList,
-      materialList,
+      filteredMaterialList, materialSearch, filterMaterialList,
       supplierList,
       totalQuantity,
       handleMaterialChange,
