@@ -43,9 +43,8 @@ class PurchaseOrder(Base):
 # 采购状态映射
 PURCHASE_STATUS = {
     'draft': '草稿',
-    'pending_team_leader': '待班长审批',
-    'pending_technical': '待技术员审批',
-    'pending_auditor': '待审核员审批',
+    'pending_finance': '待财务审批',
+    'pending_leader': '待领导审批',
     'approved': '已审批',
     'rejected': '已驳回',
     'completed': '已采购',

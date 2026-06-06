@@ -148,12 +148,13 @@ class PurchaseService:
             if applicant_id:
                 query = query.filter(PurchaseOrder.applicant_id == applicant_id)
             if keyword:
-                query = query.filter(
+                query = query.outerjoin(Material, PurchaseOrder.material_id == Material.id).filter(
                     db.or_(
                         PurchaseOrder.purchase_no.like(f"%{keyword}%"),
                         PurchaseOrder.remark.like(f"%{keyword}%"),
+                        Material.name.like(f"%{keyword}%"),
                     )
-                )
+                ).distinct()
             if start_date:
                 query = query.filter(PurchaseOrder.created_at >= start_date)
             if end_date:
