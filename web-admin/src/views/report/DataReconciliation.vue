@@ -20,6 +20,7 @@
           <el-button type="primary" @click="loadData">查询</el-button>
         </el-form-item>
       </el-form>
+      <div ref="chartRef" style="height:300px; margin-bottom:20px"></div>
       <el-table :data="tableData" v-loading="loading" border stripe>
         <el-table-column type="index" label="序号" width="60" />
         <el-table-column prop="material_code" label="物料编码" width="120" sortable />
@@ -48,7 +49,6 @@
           </template>
         </el-table-column>
       </el-table>
-      <div ref="chartRef" style="height:300px; margin-top:20px"></div>
       <div class="summary">
         <span>WMS总金额：¥{{ summary.wmsAmount }}</span>
         <span>NC总金额：¥{{ summary.ncAmount }}</span>
