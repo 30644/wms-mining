@@ -11,7 +11,7 @@
 """
 from typing import Optional, List, Dict, Tuple
 from sqlalchemy.orm import Session
-from sqlalchemy import func, extract, case, text
+from sqlalchemy import func, extract, case, text, Integer, String
 from datetime import datetime, date, timedelta
 
 from app.models import (
@@ -178,8 +178,8 @@ class ReportService:
             q = q.group_by(period_label, OutboundOrder.recipient_department)
             q = q.order_by(period_label.desc(), func.sum(OutboundOrder.quantity * Material.unit_price).desc())
         elif period == 'quarter':
-            qtr = (func.strftime('%m', OutboundOrder.created_at).cast(func.Integer) - 1) / 3 + 1
-            period_label = func.strftime('%Y', OutboundOrder.created_at) + '-Q' + qtr.cast(func.String)
+            qtr = func.round((func.cast(func.strftime('%m', OutboundOrder.created_at), Integer) - 1) / 3 + 1)
+            period_label = func.strftime('%Y', OutboundOrder.created_at) + '-Q' + func.cast(qtr, String)
             q = q.add_columns(period_label.label('period'))
             q = q.group_by(period_label, OutboundOrder.recipient_department)
             q = q.order_by(period_label.desc(), func.sum(OutboundOrder.quantity * Material.unit_price).desc())
