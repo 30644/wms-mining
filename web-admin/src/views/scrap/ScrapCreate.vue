@@ -62,7 +62,8 @@
         <el-divider content-position="left">报损明细</el-divider>
 
         <div class="toolbar">
-          <el-button type="primary" @click="handleAddRow">添加物料</el-button>
+          <el-input v-model="materialSearch" placeholder="搜索物料编码/名称" clearable style="width: 260px" @input="filterMaterialList" :disabled="!form.warehouse_id" />
+          <el-button type="primary" @click="handleAddRow" :disabled="!form.warehouse_id">添加物料</el-button>
         </div>
         <el-table :data="form.items" border stripe>
           <el-table-column type="index" label="序号" width="60" />
@@ -76,7 +77,7 @@
                 @change="handleMaterialChange($index)"
               >
                 <el-option
-                  v-for="item in materialList"
+                  v-for="item in filteredMaterialList"
                   :key="item.id"
                   :label="`${item.material_code} - ${item.material_name}`"
                   :value="item.id"
@@ -139,7 +140,6 @@ import { ElMessage } from "element-plus";
 import {
   scrapAPI,
   warehouseAPI,
-  materialAPI,
   inventoryAPI,
 } from "@/api/services";
 
@@ -187,30 +187,42 @@ export default {
       const res = await warehouseAPI.list();
       warehouseList.value = res.data?.list || res.data || [];
     };
-    const loadMaterial = async () => {
-      const res = await materialAPI.list({ page: 1, page_size: 999 });
-      materialList.value = res.data?.list || res.data || [];
-    };
+    const materialSearch = ref('')
+    const filteredMaterialList = ref([])
     const loadInventory = async () => {
-      const res = await inventoryAPI.query({ warehouse_id: form.warehouse_id });
-      inventoryList.value = res.data?.list || res.data || [];
+      if (!form.warehouse_id) { materialList.value = []; filteredMaterialList.value = []; return; }
+      try {
+        const res = await inventoryAPI.query({ warehouse_id: form.warehouse_id, page: 1, page_size: 200 });
+        inventoryList.value = res.data?.list || res.data || [];
+        materialList.value = inventoryList.value.map((i) => ({
+          id: i.material_id,
+          material_code: i.material_code,
+          material_name: i.material_name,
+          specification: i.specification || i.material_spec || '',
+          unit: i.unit || i.material_unit || '',
+          available_quantity: i.available_quantity || i.quantity || 0,
+        }));
+        filterMaterialList();
+      } catch (e) { materialList.value = []; filteredMaterialList.value = []; }
+    };
+    const filterMaterialList = () => {
+      const kw = (materialSearch.value || '').toLowerCase();
+      filteredMaterialList.value = kw ? materialList.value.filter(m =>
+        (m.material_code||'').toLowerCase().includes(kw) || (m.material_name||'').toLowerCase().includes(kw)
+      ) : [...materialList.value];
     };
     const getAvailableStock = (materialId) => {
       const inv = inventoryList.value.find((i) => i.material_id === materialId);
-      return inv?.available_quantity || 0;
+      return inv?.available_quantity || inv?.quantity || 0;
     };
     const handleWarehouseChange = () => {
+      form.items = [];
       loadInventory();
     };
     const handleMaterialChange = (index) => {
       const item = form.items[index];
-      const material = materialList.value.find(
-        (m) => m.id === item.material_id,
-      );
-      if (material) {
-        item.specification = material.specification;
-        item.unit = material.unit;
-      }
+      const material = materialList.value.find(m => m.id === item.material_id);
+      if (material) { item.specification = material.specification; item.unit = material.unit; }
     };
     const handleAddRow = () => {
       form.items.push({
@@ -259,7 +271,6 @@ export default {
 
     onMounted(() => {
       loadWarehouse();
-      loadMaterial();
       if (route.query.id) {
         isEdit.value = true;
       }
@@ -270,7 +281,9 @@ export default {
       form,
       rules,
       warehouseList,
-      materialList,
+      filteredMaterialList,
+      materialSearch,
+      filterMaterialList,
       totalQuantity,
       totalAmount,
       getAvailableStock,
