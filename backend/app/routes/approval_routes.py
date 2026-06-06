@@ -56,6 +56,7 @@ def _query_approvals(db: Session, model, status_filter, id_prefix, biz_type,
                 'specification_text': getattr(o, 'specification_text', None) or (mat.specification if mat else None),
                 'unit_text': getattr(o, 'unit_text', None) or (mat.unit if mat else None),
                 'quantity': float(total_qty) if total_qty > 0 else float(getattr(o, 'quantity', 0) or 0),
+                'reason': getattr(o, 'reason', None) or getattr(o, 'remark', None) or '',
             }
             # 直接领用补充字段
             di_qty = getattr(o, 'direct_issue_quantity', None)
