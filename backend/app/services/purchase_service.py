@@ -217,10 +217,10 @@ class PurchaseService:
                 logger.info(f"采购清单驳回 | 单号: {order.purchase_no} | 审批人: {reviewer_id}")
                 return True, "已驳回", order
 
-            # 审批通过，流转到下一级
+            # 单级审批：直接通过
             status_flow = {
-                'pending_team_leader': 'pending_technical',
-                'pending_technical': 'pending_auditor',
+                'pending_team_leader': 'approved',
+                'pending_technical': 'approved',
                 'pending_auditor': 'approved',
             }
 
