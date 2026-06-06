@@ -46,27 +46,13 @@
         <el-table-column label="操作" width="180" fixed="right">
           <template #default="{ row }">
             <el-button type="primary" link @click="handleView(row)"
-              >查看</el-button
-            >
-            <el-button
-              type="success"
-              link
-              @click="handleApprove(row)"
-              v-if="row.status === 'pending_approval'"
-              >审核</el-button
-            >
-            <el-button
-              type="warning"
-              link
-              @click="handleExecute(row)"
-              v-if="row.status === 'approved'"
-              >执行</el-button
+              >详情</el-button
             >
             <el-button
               type="danger"
               link
               @click="handleCancel(row)"
-              v-if="row.status === 'pending_approval'"
+              v-if="row.status === 'draft'"
               >取消</el-button
             >
           </template>
