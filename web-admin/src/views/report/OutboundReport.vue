@@ -2,7 +2,7 @@
   <div class="outbound-report">
     <el-card>
       <template #header>
-        <div class="card-header"><span>出库频次分析</span></div>
+        <div class="card-header"><span>出库分析</span></div>
       </template>
 
       <el-form :inline="true" :model="form" class="search-form">
@@ -98,7 +98,7 @@ export default {
               color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
                 { offset: 0, color: '#409eff' }, { offset: 1, color: '#79bbff' }
               ]),
-              borderRadius: [4, 4, 0, 0],
+              borderRadius: [6, 6, 6, 6],
             },
           },
           {
@@ -107,7 +107,7 @@ export default {
               color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
                 { offset: 0, color: '#67c23a' }, { offset: 1, color: '#95d475' }
               ]),
-              borderRadius: [4, 4, 0, 0],
+              borderRadius: [6, 6, 6, 6],
             },
           },
         ]

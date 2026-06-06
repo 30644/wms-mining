@@ -477,7 +477,7 @@ export const MENU_CONFIG = [
       {
         path: "/report/outbound",
         name: "OutboundReport",
-        title: "出库分析报告",
+        title: "出库分析",
         roles: [ROLES.SUPER_ADMIN, ROLES.WAREHOUSE_MANAGER, ROLES.FINANCE],
       },
       { path: "/report/turnover", name: "InventoryTurnover", title: "库存分析", roles: [ROLES.SUPER_ADMIN, ROLES.WAREHOUSE_MANAGER, ROLES.FINANCE, ROLES.VIEWER] },
