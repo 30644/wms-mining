@@ -184,9 +184,8 @@ const queryParams = reactive({
 const dateRange = ref([])
 
 const statusOptions = [
-  { value: 'pending_team_leader', label: '待班长审批' },
-  { value: 'pending_technical', label: '待技术员审批' },
-  { value: 'pending_auditor', label: '待审核员审批' },
+  { value: 'pending_finance', label: '待财务审批' },
+  { value: 'pending_leader', label: '待领导审批' },
   { value: 'approved', label: '已审批' },
   { value: 'rejected', label: '已驳回' },
   { value: 'completed', label: '已采购' },

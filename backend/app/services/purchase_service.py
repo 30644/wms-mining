@@ -97,7 +97,7 @@ class PurchaseService:
                 quantity=quantity,
                 source=source,
                 source_alert_id=source_alert_id,
-                status='pending_team_leader',
+                status='pending_finance',
                 applicant_id=applicant_id,
                 remark=remark,
             )
@@ -217,12 +217,17 @@ class PurchaseService:
                 logger.info(f"采购清单驳回 | 单号: {order.purchase_no} | 审批人: {reviewer_id}")
                 return True, "已驳回", order
 
-            # 单级审批：直接通过
-            status_flow = {
-                'pending_team_leader': 'approved',
-                'pending_technical': 'approved',
-                'pending_auditor': 'approved',
-            }
+            # 超管一级审批直接通过，其他角色二级流转: 财务 → 领导
+            if reviewer.role == 'super_admin':
+                status_flow = {
+                    'pending_finance': 'approved',
+                    'pending_leader': 'approved',
+                }
+            else:
+                status_flow = {
+                    'pending_finance': 'pending_leader',
+                    'pending_leader': 'approved',
+                }
 
             current_status = order.status
             if current_status not in status_flow:
@@ -312,29 +317,20 @@ class PurchaseService:
     ) -> List[Dict]:
         """根据角色获取待审批的采购清单（供审批中心调用）"""
         try:
-            # 角色到状态的映射
+            # 角色到状态的映射: 财务→领导 二级
             role_status_map = {
-                'team_leader': 'pending_team_leader',
-                'viewer': 'pending_team_leader',
+                'finance': 'pending_finance',
+                'department_leader': 'pending_leader',
+                'approver': 'pending_leader',
             }
-            # 技术员
-            technical_roles = ('technical_officer', 'receiving_inspector')
-            # 审核员
-            approver_roles = ('approver', 'department_leader')
-            # 管理员/库管领导可以看到所有待审批
-            manager_roles = ('warehouse_manager', 'super_admin', 'admin', 'warehouse_operator')
+            # 管理员可以看到所有待审批
+            manager_roles = ('warehouse_manager', 'super_admin', 'admin')
 
             statuses = []
             if role in role_status_map:
                 statuses.append(role_status_map[role])
-            elif role in technical_roles:
-                statuses.append('pending_technical')
-            elif role in approver_roles:
-                statuses.append('pending_auditor')
             elif role in manager_roles:
-                statuses = ['pending_team_leader', 'pending_technical', 'pending_auditor']
-            elif role == 'procurement_officer':
-                statuses.append('pending_team_leader')
+                statuses = ['pending_finance', 'pending_leader']
             else:
                 return []
 
