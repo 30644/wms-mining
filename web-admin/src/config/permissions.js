@@ -381,18 +381,6 @@ export const MENU_CONFIG = [
     ],
   },
   {
-    path: "/outbound",
-    name: "Outbound",
-    title: "出库领料",
-    icon: "Top",
-    roles: [
-      ROLES.SUPER_ADMIN,
-      ROLES.WAREHOUSE_MANAGER,
-      ROLES.WAREHOUSE_OPERATOR,
-      ROLES.FINANCE,
-    ],
-  },
-  {
     path: "/scrap",
     name: "Scrap",
     title: "报废退库",
