@@ -48,6 +48,7 @@
           </template>
         </el-table-column>
       </el-table>
+      <div ref="chartRef" style="height:300px; margin-top:20px"></div>
       <div class="summary">
         <span>WMS总金额：¥{{ summary.wmsAmount }}</span>
         <span>NC总金额：¥{{ summary.ncAmount }}</span>
@@ -58,9 +59,10 @@
 </template>
 
 <script>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import { reportAPI, warehouseAPI } from '@/api/services'
+import * as echarts from 'echarts'
 
 export default {
   name: 'DataReconciliation',
@@ -68,22 +70,42 @@ export default {
     const loading = ref(false)
     const tableData = ref([])
     const warehouseList = ref([])
+    const chartRef = ref(null)
+    let chart = null
     const searchForm = reactive({ warehouse_id: '', month: new Date().toISOString().slice(0, 7) })
-    
+
     const summary = computed(() => {
       const wmsAmount = tableData.value.reduce((sum, row) => sum + (row.wms_amount || 0), 0)
       const ncAmount = tableData.value.reduce((sum, row) => sum + (row.nc_amount || 0), 0)
       return { wmsAmount: wmsAmount.toFixed(2), ncAmount: ncAmount.toFixed(2), diffAmount: (wmsAmount - ncAmount).toFixed(2) }
     })
-    
+
     const loadWarehouse = async () => { const res = await warehouseAPI.list(); warehouseList.value = res.data.list || [] }
     const loadData = async () => {
       loading.value = true
       try {
         const res = await reportAPI.getDataReconciliation(searchForm)
         tableData.value = res.data.list || []
+        await nextTick()
+        renderChart()
       } catch (error) { console.error(error) }
       finally { loading.value = false }
+    }
+    const renderChart = () => {
+      if (!chartRef.value) return
+      if (chart) { try { chart.dispose() } catch(e){} }
+      chart = echarts.init(chartRef.value)
+      const top = tableData.value.slice(0, 10)
+      chart.setOption({
+        tooltip: { trigger: 'axis' },
+        grid: { left: 80, right: 80, top: 20, bottom: 60 },
+        xAxis: { type: 'category', data: top.map(d => d.material_code), axisLabel: { rotate: 30, fontSize: 10 } },
+        yAxis: { type: 'value', name: '数量' },
+        series: [
+          { name: 'WMS', type: 'bar', data: top.map(d => d.wms_quantity), itemStyle: { color: '#409eff', borderRadius: [6,6,6,6] } },
+          { name: 'NC', type: 'bar', data: top.map(d => d.nc_quantity), itemStyle: { color: '#67c23a', borderRadius: [6,6,6,6] } },
+        ],
+      })
     }
     const handleSync = async () => {
       try {
@@ -92,9 +114,10 @@ export default {
         loadData()
       } catch (error) { console.error(error) }
     }
-    
+
     onMounted(() => { loadWarehouse(); loadData() })
-    return { loading, tableData, warehouseList, searchForm, summary, loadData, handleSync }
+    onBeforeUnmount(() => { if (chart) { chart.dispose() } })
+    return { loading, tableData, warehouseList, chartRef, searchForm, summary, loadData, handleSync }
   }
 }
 </script>

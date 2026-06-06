@@ -134,7 +134,7 @@ export default {
               { offset: 0, color: '#67c23a' },
               { offset: 1, color: '#409eff' },
             ]),
-            borderRadius: [4, 4, 0, 0],
+            borderRadius: [6, 6, 6, 6],
           },
         }],
       })
