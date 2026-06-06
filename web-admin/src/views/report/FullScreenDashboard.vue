@@ -243,8 +243,8 @@ export default {
       c.setOption({
         tooltip: { formatter: p => p.value ? `${p.value[0]}<br/><b>${p.value[1]}</b> 次出库` : '', backgroundColor: 'rgba(10,22,40,0.9)', borderColor: 'rgba(64,158,255,0.3)', textStyle: { color: '#e0e6ed' } },
         visualMap: { min: 0, max, orient: 'horizontal', left: 'center', bottom: 4, textStyle: { color: '#909399', fontSize: 10 }, itemWidth: 14, itemHeight: 8, inRange: { color: ['#1a2a1a','#1e4d2b','#2e7d32','#66bb6a','#a5d6a7'] } },
-        calendar: { top: 30, left: 30, right: 30, cellSize: ['auto', 16], range: `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`, backgroundColor: 'transparent', dayLabel: { color: '#c8d6e5', fontSize: 10 }, monthLabel: { color: '#c8d6e5', fontSize: 10 }, yearLabel: { show: false }, splitLine: { lineStyle: { color: 'rgba(255,255,255,0.08)' } }, itemStyle: { borderColor: 'rgba(255,255,255,0.08)', borderWidth: 2, borderRadius: 3 } },
-        series: [{ type: 'heatmap', coordinateSystem: 'calendar', data }]
+        calendar: { top: 30, left: 30, right: 30, cellSize: ['auto', 16], range: `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`, dayLabel: { color: '#c8d6e5', fontSize: 10 }, monthLabel: { color: '#c8d6e5', fontSize: 10 }, yearLabel: { show: false }, splitLine: { lineStyle: { color: 'rgba(255,255,255,0.08)' } }, itemStyle: { color: 'rgba(255,255,255,0.03)', borderColor: 'rgba(255,255,255,0.08)', borderWidth: 2 } },
+        series: [{ type: 'heatmap', coordinateSystem: 'calendar', data, itemStyle: { borderRadius: 3 } }]
       })
     }
 
