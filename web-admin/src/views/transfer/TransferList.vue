@@ -20,7 +20,6 @@
             <el-option label="待审核" value="pending_approval" />
             <el-option label="已审核" value="approved" />
             <el-option label="已完成" value="completed" />
-            <el-option label="已取消" value="cancelled" />
           </el-select>
         </el-form-item>
         <el-form-item>
@@ -34,7 +33,7 @@
         <el-table-column prop="from_warehouse_name" label="调出仓库" width="120" sortable />
         <el-table-column prop="to_warehouse_name" label="调入仓库" width="120" sortable />
         <el-table-column prop="total_quantity" label="总数量" width="80" sortable />
-        <el-table-column prop="status" label="状态" width="80" sortable :filters="[{text:'待审核',value:'pending_approval'},{text:'已审核',value:'approved'},{text:'已完成',value:'completed'},{text:'已取消',value:'cancelled'}]" filter-placement="bottom">
+        <el-table-column prop="status" label="状态" width="80" sortable :filters="[{text:'待审核',value:'pending_approval'},{text:'已审核',value:'approved'},{text:'已完成',value:'completed'}]" filter-placement="bottom">
           <template #default="{ row }">
             <el-tag :type="getStatusType(row.status)" size="small">{{
               getStatusName(row.status)
