@@ -520,7 +520,7 @@ const businessRoutes = [
     path: "/report/fullscreen",
     name: "FullScreenDashboard",
     component: FullScreenDashboard,
-    meta: { title: "全屏数据大屏", requiresAuth: true, permission: "report:view" },
+    meta: { title: "数据大屏", requiresAuth: true, permission: "report:view" },
   },
   {
     path: "/report/department-cost",

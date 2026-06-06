@@ -465,7 +465,7 @@ export const MENU_CONFIG = [
       {
         path: "/report/fullscreen",
         name: "FullScreenDashboard",
-        title: "全屏数据大屏",
+        title: "数据大屏",
         roles: [ROLES.SUPER_ADMIN, ROLES.WAREHOUSE_MANAGER, ROLES.FINANCE],
       },
       {
