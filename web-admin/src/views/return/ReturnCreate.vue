@@ -121,14 +121,14 @@
 </template>
 
 <script>
-import { ref, reactive, computed, onMounted } from "vue";
+import { ref, reactive, computed, onMounted, watch } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { ElMessage } from "element-plus";
 import {
   returnAPI,
   warehouseAPI,
-  materialAPI,
   supplierAPI,
+  inventoryAPI,
 } from "@/api/services";
 
 export default {
@@ -167,23 +167,36 @@ export default {
       const res = await warehouseAPI.list();
       warehouseList.value = res.data?.list || res.data || [];
     };
-    const loadMaterial = async () => {
-      const res = await materialAPI.list({ page: 1, page_size: 999 });
-      materialList.value = res.data?.list || res.data || [];
+    const materialSearch = ref('')
+    const filteredMaterialList = ref([])
+    const loadInventory = async () => {
+      if (!form.warehouse_id) { materialList.value = []; filteredMaterialList.value = []; return; }
+      try {
+        const res = await inventoryAPI.query({ warehouse_id: form.warehouse_id, page: 1, page_size: 200 });
+        const data = res?.data || res;
+        const list = data?.list || [];
+        materialList.value = list.map(i => ({
+          id: i.material_id, material_code: i.material_code, material_name: i.material_name,
+          specification: i.specification || i.material_spec || '', unit: i.unit || i.material_unit || '',
+        }));
+        filterMaterialList();
+      } catch (e) { materialList.value = []; filteredMaterialList.value = []; }
+    };
+    watch(() => form.warehouse_id, () => { if (form.warehouse_id) loadInventory(); });
+    const filterMaterialList = () => {
+      const kw = (materialSearch.value || '').toLowerCase();
+      filteredMaterialList.value = kw ? materialList.value.filter(m =>
+        (m.material_code||'').toLowerCase().includes(kw) || (m.material_name||'').toLowerCase().includes(kw)
+      ) : [...materialList.value];
     };
     const loadSupplier = async () => {
-      const res = await supplierAPI.list({ page: 1, page_size: 999 });
+      const res = await supplierAPI.list({ page: 1, page_size: 100 });
       supplierList.value = res.data?.list || res.data || [];
     };
     const handleMaterialChange = (index) => {
       const item = form.items[index];
-      const material = materialList.value.find(
-        (m) => m.id === item.material_id,
-      );
-      if (material) {
-        item.specification = material.specification;
-        item.unit = material.unit;
-      }
+      const material = materialList.value.find(m => m.id === item.material_id);
+      if (material) { item.specification = material.specification; item.unit = material.unit; }
     };
     const handleAddRow = () => {
       form.items.push({
@@ -231,7 +244,6 @@ export default {
 
     onMounted(() => {
       loadWarehouse();
-      loadMaterial();
       loadSupplier();
       if (route.query.id) {
         isEdit.value = true;
