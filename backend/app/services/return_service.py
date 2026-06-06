@@ -29,13 +29,13 @@ class ReturnService:
     def create_return_order(
         supplier_id: int,
         warehouse_id: int,
-        return_date: Optional[str] = None,
         reason: Optional[str],
         remark: Optional[str],
         items: List[Dict],
         operator_id: int,
         db: Session,
-        submit: bool = False
+        submit: bool = False,
+        return_date: Optional[str] = None
     ) -> Tuple[bool, str, Optional[ReturnOrder]]:
         try:
             warehouse = db.query(Warehouse).filter(Warehouse.id == warehouse_id).first()
