@@ -125,19 +125,26 @@ class TransferService:
             'id': order.id,
             'order_no': order.transfer_no,
             'from_warehouse_id': order.from_warehouse_id,
+            'from_warehouse_name': order.from_warehouse.name if order.from_warehouse else None,
             'to_warehouse_id': order.to_warehouse_id,
+            'to_warehouse_name': order.to_warehouse.name if order.to_warehouse else None,
             'reason': order.reason,
             'remark': order.remark,
             'status': order.status,
+            'total_quantity': float(sum(item.quantity for item in order.items)),
             'items': [
                 {
                     'material_id': item.material_id,
                     'material_name': item.material.name if item.material else None,
+                    'specification': item.material.specification if item.material else '',
+                    'unit': item.material.unit if item.material else '',
                     'quantity': float(item.quantity)
                 }
                 for item in order.items
             ],
+            'creator_name': order.creator.real_name if order.creator else None,
             'created_by': order.created_by,
+            'create_time': order.created_at.strftime('%Y-%m-%d %H:%M:%S'),
             'created_at': order.created_at.strftime('%Y-%m-%d %H:%M:%S')
         }
 
