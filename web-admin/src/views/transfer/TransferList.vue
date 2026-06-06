@@ -110,7 +110,7 @@ export default {
 
     const getStatusType = (status) => {
       const map = {
-        pending: "warning",
+        pending_approval: "warning", pending: "warning",
         approved: "success",
         completed: "primary",
         cancelled: "info",
@@ -119,7 +119,7 @@ export default {
     };
     const getStatusName = (status) => {
       const map = {
-        pending: "待审核",
+        pending_approval: "待审核", pending: "待审核",
         approved: "已审核",
         completed: "已完成",
         cancelled: "已取消",

@@ -17,7 +17,7 @@
         </el-form-item>
         <el-form-item label="状态">
           <el-select v-model="searchForm.status" placeholder="请选择" clearable style="width: 150px" @change="loadData">
-            <el-option label="待审核" value="pending" />
+            <el-option label="待审核" value="pending_approval" />
             <el-option label="已审核" value="approved" />
             <el-option label="已完成" value="completed" />
           </el-select>
@@ -34,7 +34,7 @@
         <el-table-column prop="warehouse_name" label="仓库" width="120" sortable />
         <el-table-column prop="total_quantity" label="总数量" width="80" sortable />
         <el-table-column prop="reason" label="退货原因" min-width="150" sortable />
-        <el-table-column prop="status" label="状态" width="80" sortable :filters="[{text:'待审核',value:'pending'},{text:'已审核',value:'approved'},{text:'已完成',value:'completed'}]" filter-placement="bottom">
+        <el-table-column prop="status" label="状态" width="80" sortable :filters="[{text:'待审核',value:'pending_approval'},{text:'已审核',value:'approved'},{text:'已完成',value:'completed'}]" filter-placement="bottom">
           <template #default="{ row }">
             <el-tag :type="getStatusType(row.status)" size="small">{{
               getStatusName(row.status)
@@ -107,11 +107,11 @@ export default {
     const searchForm = reactive({ order_no: "", status: "" });
     const pagination = reactive({ page: 1, pageSize: 20, total: 0 });
     const getStatusType = (status) =>
-      ({ pending: "warning", approved: "success", completed: "primary" }[
+      ({ pending_approval: "warning", pending: "warning", approved: "success", completed: "primary" }[
         status
       ] || "info");
     const getStatusName = (status) =>
-      ({ pending: "待审核", approved: "已审核", completed: "已完成" }[status] ||
+      ({ pending_approval: "待审核", pending: "待审核", approved: "已审核", completed: "已完成" }[status] ||
       status);
     const loadData = async () => {
       loading.value = true;

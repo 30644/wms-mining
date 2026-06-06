@@ -36,7 +36,7 @@
           <template #default="{ row }">¥{{ row.total_amount }}</template>
         </el-table-column>
         <el-table-column prop="reason" label="报损原因" min-width="150" sortable />
-        <el-table-column prop="status" label="状态" width="80" sortable :filters="[{text:'待审核',value:'pending'},{text:'已审核',value:'approved'},{text:'已完成',value:'completed'}]" filter-placement="bottom">
+        <el-table-column prop="status" label="状态" width="80" sortable :filters="[{text:'待审核',value:'pending_approval'},{text:'已审核',value:'approved'},{text:'已完成',value:'completed'}]" filter-placement="bottom">
           <template #default="{ row }">
             <el-tag :type="getStatusType(row.status)" size="small">{{
               getStatusName(row.status)
