@@ -20,7 +20,7 @@ class ReturnOrderItemRequest(BaseModel):
 
 
 class CreateReturnOrderRequest(BaseModel):
-    supplier_id: int = Field(..., description="供应商ID")
+    supplier_id: Optional[int] = Field(None, description="供应商ID")
     warehouse_id: int = Field(..., description="仓库ID")
     return_date: Optional[str] = Field(None, description="退货日期，YYYY-MM-DD")
     reason: Optional[str] = Field(None, description="退货原因")

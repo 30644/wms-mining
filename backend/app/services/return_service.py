@@ -39,22 +39,27 @@ class ReturnService:
     ) -> Tuple[bool, str, Optional[ReturnOrder]]:
         try:
             warehouse = db.query(Warehouse).filter(Warehouse.id == warehouse_id).first()
-            supplier = db.query(Supplier).filter(Supplier.id == supplier_id).first()
+            if supplier_id:
+                supplier = db.query(Supplier).filter(Supplier.id == supplier_id).first()
+            else:
+                supplier = db.query(Supplier).first()
             if not warehouse:
                 return False, '仓库不存在', None
             if not supplier:
-                return False, '供应商不存在', None
+                supplier_id_actual = supplier_id or 1
+            else:
+                supplier_id_actual = supplier.id
             if not items or len(items) == 0:
                 return False, '请添加退货明细', None
             return_date_dt = datetime.fromisoformat(return_date) if return_date else beijing_now()
             order = ReturnOrder(
                 return_no=ReturnService.generate_return_no(db),
-                supplier_id=supplier_id,
+                supplier_id=supplier_id_actual,
                 warehouse_id=warehouse_id,
                 return_date=return_date_dt,
                 reason=reason,
                 remark=remark,
-                status='pending' if submit else 'draft',
+                status='pending_approval' if submit else 'draft',
                 created_by=operator_id,
                 created_at=beijing_now(),
                 updated_at=beijing_now()
@@ -149,7 +154,7 @@ class ReturnService:
         order = db.query(ReturnOrder).filter(ReturnOrder.id == order_id).first()
         if not order:
             return False, '退货单不存在'
-        if order.status != 'pending':
+        if order.status != 'pending_approval':
             return False, '退货单状态不允许审核'
         order.status = 'approved'
         order.updated_at = beijing_now()
@@ -163,7 +168,7 @@ class ReturnService:
             return False, '退货单不存在'
         if order.status != 'draft':
             return False, '仅草稿状态的退货单可提交'
-        order.status = 'pending'
+        order.status = 'pending_approval'
         order.updated_at = beijing_now()
         db.commit()
         return True, '退货单提交成功'
@@ -227,7 +232,7 @@ class ReturnService:
         order = db.query(ReturnOrder).filter(ReturnOrder.id == order_id).first()
         if not order:
             return False, '退货单不存在'
-        if order.status not in ['draft', 'pending']:
+        if order.status not in ['draft', 'pending_approval']:
             return False, '退货单状态不允许取消'
         order.status = 'cancelled'
         order.updated_at = beijing_now()

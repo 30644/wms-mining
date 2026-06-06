@@ -421,6 +421,17 @@ async def approval_approve(
             if not success:
                 raise HTTPException(status_code=400, detail=msg)
             return APIResponse(code=0, message=msg)
+        elif biz_type == 'return':
+            from app.services.return_service import ReturnService
+            if action == 'approve':
+                success, msg = ReturnService.approve_return_order(biz_id, db)
+            elif action == 'reject':
+                raise HTTPException(status_code=400, detail='退货单暂不支持驳回')
+            else:
+                raise HTTPException(status_code=400, detail=f'无效的审批动作: {action}')
+            if not success:
+                raise HTTPException(status_code=400, detail=msg)
+            return APIResponse(code=0, message=msg)
         else:
             raise HTTPException(status_code=400, detail=f'不支持的审批类型: {biz_type}')
     except HTTPException:
