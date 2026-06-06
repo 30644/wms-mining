@@ -10,7 +10,7 @@
           </el-select>
         </el-form-item>
         <el-form-item label="关键词">
-          <el-input v-model="queryParams.keyword" placeholder="单号/备注" clearable style="width:180px" />
+          <el-input v-model="queryParams.keyword" placeholder="单号/物料/备注" clearable style="width:180px" />
         </el-form-item>
         <el-form-item label="日期">
           <el-date-picker
