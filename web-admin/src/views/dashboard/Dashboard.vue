@@ -275,15 +275,37 @@ export default {
 
 /* 欢迎横幅 */
 .welcome-banner {
-  background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
-  border-radius: 14px;
-  padding: 28px 32px;
+  background: linear-gradient(135deg, #0c1222 0%, #152040 40%, #111827 100%);
+  border-radius: 20px;
+  padding: 32px 40px;
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 24px;
   color: #fff;
+  position: relative;
+  overflow: hidden;
+  box-shadow:
+    0 8px 32px rgba(12,18,34,0.25),
+    0 2px 4px rgba(12,18,34,0.1);
 }
+.welcome-banner::before {
+  content: '';
+  position: absolute;
+  right: -30px; top: -30px;
+  width: 240px; height: 240px;
+  background: radial-gradient(circle, rgba(79,126,255,0.2), transparent 65%);
+  border-radius: 50%;
+}
+.welcome-banner::after {
+  content: '';
+  position: absolute;
+  right: 100px; bottom: -50px;
+  width: 180px; height: 180px;
+  background: radial-gradient(circle, rgba(124,111,247,0.12), transparent 65%);
+  border-radius: 50%;
+}
+.welcome-text, .welcome-date { position: relative; z-index: 1; }
 .welcome-text h2 { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
 .welcome-text p { font-size: 14px; color: rgba(255,255,255,0.65); }
 .welcome-date { text-align: right; }
@@ -299,28 +321,42 @@ export default {
 }
 .stat-card {
   background: #fff;
-  border-radius: 12px;
-  padding: 20px;
+  border-radius: 14px;
+  padding: 22px 20px;
   display: flex;
   align-items: center;
   gap: 16px;
   box-shadow: 0 1px 3px rgba(0,0,0,0.04);
   border: 1px solid #f1f5f9;
-  transition: transform 0.15s, box-shadow 0.2s;
+  transition: all 0.25s cubic-bezier(0.4,0,0.2,1);
+  position: relative;
+  overflow: hidden;
 }
-.stat-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.08); }
+.stat-card::after {
+  content: '';
+  position: absolute;
+  top: 0; right: 0;
+  width: 4px; height: 100%;
+  background: inherit;
+  transition: width 0.25s ease;
+}
+.stat-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md, 0 4px 6px rgba(0,0,0,0.04), 0 2px 4px rgba(0,0,0,0.03)); }
+.stat-card:hover::after { width: 5px; }
 .stat-icon {
-  width: 48px; height: 48px;
-  border-radius: 12px;
+  width: 52px; height: 52px;
+  border-radius: 14px;
   display: flex;
   align-items: center;
   justify-content: center;
   color: #fff;
   flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+  transition: transform 0.2s var(--ease-out, cubic-bezier(0.16,1,0.3,1));
 }
+.stat-card:hover .stat-icon { transform: scale(1.04); }
 .stat-body { flex: 1; min-width: 0; }
-.stat-label { font-size: 13px; color: #64748b; margin-bottom: 4px; }
-.stat-value { font-size: 26px; font-weight: 700; color: #0f172a; line-height: 1.2; }
+.stat-label { font-size: 13px; color: #64748b; margin-bottom: 4px; font-weight: 500; }
+.stat-value { font-size: 28px; font-weight: 700; color: #0f172a; line-height: 1.2; }
 .stat-desc { font-size: 12px; color: #94a3b8; margin-top: 2px; }
 
 /* 双栏布局 */
@@ -340,16 +376,26 @@ export default {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 20px 12px;
-  border-radius: 10px;
+  gap: 10px;
+  padding: 24px 12px;
+  border-radius: 12px;
   cursor: pointer;
-  background: #f8fafc;
-  border: 1px solid #f1f5f9;
-  transition: all 0.15s;
+  background: linear-gradient(135deg, #f8fafc, #f1f5f9);
+  border: 1px solid #e2e8f0;
+  transition: all 0.25s cubic-bezier(0.4,0,0.2,1);
   font-size: 13px;
   color: #475569;
+  font-weight: 500;
 }
+.action-item:hover {
+  background: linear-gradient(135deg, #eff6ff, #dbeafe);
+  border-color: #93c5fd;
+  color: #2563eb;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(59,130,246,0.12);
+}
+.action-item:hover :deep(.el-icon) { transform: scale(1.12); }
+.action-item :deep(.el-icon) { transition: transform 0.2s ease; }
 .action-item:hover { background: #eff6ff; border-color: #bfdbfe; transform: translateY(-1px); }
 
 /* 待办 */

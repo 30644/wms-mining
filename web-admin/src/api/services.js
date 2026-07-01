@@ -133,6 +133,7 @@ export const materialAPI = {
       responseType: "blob",
     }),
   aiSearch: (keyword) => service.post("/api/materials/ai-search", { keyword }),
+  emergency: () => service.get("/api/materials/emergency"),
   imageSearch: (file) => {
     const formData = new FormData()
     formData.append("file", file)
@@ -462,7 +463,11 @@ export const reportAPI = {
     if (params.month) clean.month = params.month
     return service.get("/api/report/reconciliation", { params: clean })
   },
-  syncNCData: (params) => service.post("/api/report/sync-nc", params),
+  syncNCData: (params) => {
+    const clean = {}
+    if (params.warehouse_id) clean.warehouse_id = params.warehouse_id
+    return service.post("/api/report/sync-nc", null, { params: clean })
+  },
   // 库龄分析
   getInventoryAge: (params) =>
     service.get("/api/report/inventory-age", { params }),
@@ -511,8 +516,8 @@ export const logAPI = {
 export const notificationAPI = {
   list: (params) => service.get("/api/notifications", { params }),
   unreadCount: () => service.get("/api/notifications/unread-count"),
-  markRead: (id) => service.post(`/api/notifications/${id}/read`),
-  markAllRead: () => service.post("/api/notifications/read-all"),
+  markRead: (id) => service.put(`/api/notifications/${id}/read`),
+  markAllRead: () => service.put("/api/notifications/read-all"),
 };
 
 // ==================== 设备管理 ====================
@@ -530,19 +535,13 @@ export const procurementAPI = {
   getDashboard: () => service.get("/api/procurement/dashboard"),
 };
 
-// ==================== 维修套包 ====================
-export const repairKitAPI = {
-  list: (params) => service.get("/api/repair-kit", { params }),
-  create: (data) => service.post("/api/repair-kit", data),
-  getDetail: (id) => service.get(`/api/repair-kit/${id}`),
-};
-
 // ==================== 数据备份 ====================
 export const backupAPI = {
   list: () => service.get("/api/backup/list"),
   create: () => service.post("/api/backup/create"),
   restore: (id) => service.post(`/api/backup/${id}/restore`),
   download: (id) => service.get(`/api/backup/${id}/download`, { responseType: "blob" }),
+  delete: (filename) => service.delete(`/api/backup/${filename}`),
 };
 
 // ==================== 二维码 ====================

@@ -143,13 +143,15 @@ def department_cost(
     period: str = Query('month', description="分组周期: month/quarter/year"),
     start_date: Optional[date] = Query(None, description="开始日期"),
     end_date: Optional[date] = Query(None, description="结束日期"),
+    department: Optional[str] = Query(None, description="筛选部门"),
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
     """部门领料金额分析 - 按时间周期统计各领用部门的物料花费"""
     try:
         data = ReportService.get_department_cost(
-            db, period=period, start_date=start_date, end_date=end_date
+            db, period=period, start_date=start_date, end_date=end_date,
+            department=department
         )
         return APIResponse(code=0, message="获取成功", data=data)
     except Exception as e:

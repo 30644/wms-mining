@@ -26,7 +26,7 @@ def _backup_filename():
     return f"backup_{ts}.db"
 
 
-@router.post("/backup", summary="立即备份数据库")
+@router.post("/create", summary="立即备份数据库")
 async def create_backup(_=Depends(get_current_user)):
     _ensure_backup_dir()
     filename = _backup_filename()
@@ -39,7 +39,7 @@ async def create_backup(_=Depends(get_current_user)):
     }}
 
 
-@router.get("/backup/list", summary="获取备份文件列表")
+@router.get("/list", summary="获取备份文件列表")
 async def list_backups(_=Depends(get_current_user)):
     _ensure_backup_dir()
     files = []
@@ -53,7 +53,7 @@ async def list_backups(_=Depends(get_current_user)):
     return {"code": 0, "data": {"list": files}}
 
 
-@router.get("/backup/download/{filename}", summary="下载备份文件")
+@router.get("/download/{filename}", summary="下载备份文件")
 async def download_backup(filename: str, _=Depends(get_current_user)):
     _ensure_backup_dir()
     path = BACKUP_DIR / filename
@@ -63,7 +63,7 @@ async def download_backup(filename: str, _=Depends(get_current_user)):
                         media_type="application/octet-stream")
 
 
-@router.delete("/backup/{filename}", summary="删除备份文件")
+@router.delete("/{filename}", summary="删除备份文件")
 async def delete_backup(filename: str, _=Depends(get_current_user)):
     _ensure_backup_dir()
     path = BACKUP_DIR / filename
@@ -71,3 +71,18 @@ async def delete_backup(filename: str, _=Depends(get_current_user)):
         raise HTTPException(status_code=404, detail="备份文件不存在")
     os.remove(str(path))
     return {"code": 0, "message": "备份文件已删除"}
+
+
+@router.post("/{filename}/restore", summary="恢复备份")
+async def restore_backup(filename: str, _=Depends(get_current_user)):
+    _ensure_backup_dir()
+    src = BACKUP_DIR / filename
+    if not src.exists():
+        raise HTTPException(status_code=404, detail="备份文件不存在")
+    # 先备份当前数据库
+    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+    pre_restore = BACKUP_DIR / f"pre_restore_{ts}.db"
+    shutil.copy2(str(DB_PATH), str(pre_restore))
+    # 恢复
+    shutil.copy2(str(src), str(DB_PATH))
+    return {"code": 0, "message": f"已从 {filename} 恢复数据库，恢复前备份为 {pre_restore.name}"}

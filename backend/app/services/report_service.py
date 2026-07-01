@@ -150,11 +150,13 @@ class ReportService:
         period: str = 'month',
         start_date: Optional[date] = None,
         end_date: Optional[date] = None,
+        department: Optional[str] = None,
     ) -> List[Dict]:
         """
         部门领料金额分析 - 按时间周期统计各领用部门的物料花费
 
         period: month / quarter / year
+        department: 筛选指定部门（用于下钻）
         """
         if not start_date:
             start_date = date.today().replace(day=1) - timedelta(days=365)
@@ -171,6 +173,9 @@ class ReportService:
             OutboundOrder.created_at <= end_date,
             OutboundOrder.status.in_(['out_of_stock', 'completed'])
         )
+
+        if department:
+            q = q.filter(func.coalesce(OutboundOrder.recipient_department, '未指定') == department)
 
         if period == 'month':
             period_label = func.strftime('%Y-%m', OutboundOrder.created_at)

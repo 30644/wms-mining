@@ -22,6 +22,10 @@ from app.routes.reconciliation_routes import router as reconciliation_router
 from app.routes.purchase_routes import router as purchase_router
 from app.routes.report_routes import router as report_router
 from app.routes.notification_routes import router as notification_router
+from app.routes.log_routes import router as log_router
+from app.routes.backup_routes import router as backup_router
+from app.routes.nc_config_routes import router as nc_config_router
+from app.routes.system_config_routes import router as system_config_router
 from app.database import engine, Base
 from app.config import CORS_ORIGINS, CORS_ALLOW_CREDENTIALS
 from app.exception_handlers import (
@@ -94,8 +98,12 @@ app.include_router(inventory_age_router, tags=["报表分析"])
 app.include_router(reconciliation_router, tags=["报表分析"])
 app.include_router(purchase_router, prefix="/api", tags=["采购清单"])
 app.include_router(report_router, tags=["报表统计"])
+app.include_router(log_router, tags=["系统日志"])
+app.include_router(backup_router, prefix="/api/backup", tags=["数据备份"])
+app.include_router(nc_config_router, tags=["NC配置"])
+app.include_router(system_config_router, tags=["系统配置"])
 
-logger.info(f"已注册路由: auth, users, warehouse, material, inventory, inbound, inbound_business, outbound_business, requests, inventory_check, inventory_alert, inventory_ledger, transfer, scrap, return, supplier, department, approval, nc, purchase, report")
+logger.info(f"已注册路由: auth, users, warehouse, material, inventory, inbound, inbound_business, outbound_business, requests, inventory_check, inventory_alert, inventory_ledger, transfer, scrap, return, supplier, department, approval, nc, purchase, report, log")
 
 # 创建数据库表（在所有模型都导入后）
 try:

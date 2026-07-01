@@ -80,29 +80,39 @@
       <el-pagination v-model:current-page="pagination.page" v-model:page-size="pagination.pageSize" :total="pagination.total" :page-sizes="[10, 20, 50]" layout="total, sizes, prev, pager, next, jumper" @size-change="loadData" @current-change="loadData" />
     </el-card>
     <el-card class="sync-config">
-      <template #header><span>同步配置</span></template>
-      <el-form :model="configForm" label-width="150px">
-        <el-form-item label="NC接口地址">
-          <el-input v-model="configForm.nc_url" placeholder="请输入NC接口地址" />
-        </el-form-item>
-        <el-form-item label="NC用户名">
-          <el-input v-model="configForm.nc_username" placeholder="请输入用户名" />
-        </el-form-item>
-        <el-form-item label="NC密码">
-          <el-input v-model="configForm.nc_password" type="password" placeholder="请输入密码" show-password />
-        </el-form-item>
-        <el-form-item label="自动同步">
-          <el-switch v-model="configForm.auto_sync" />
-        </el-form-item>
-        <el-form-item label="同步周期" v-if="configForm.auto_sync">
-          <el-select v-model="configForm.sync_interval">
-            <el-option label="每小时" value="hourly" />
-            <el-option label="每天" value="daily" />
-            <el-option label="每周" value="weekly" />
-          </el-select>
-        </el-form-item>
+      <template #header><span>NC连接配置</span></template>
+      <el-form :model="configForm" label-width="130px" v-loading="configLoading">
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="NC接口地址">
+              <el-input v-model="configForm.nc_url" placeholder="http://localhost:8080/nc-api" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="API Token">
+              <el-input v-model="configForm.api_token" placeholder="NC认证Token" show-password />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        <el-row :gutter="20">
+          <el-col :span="8">
+            <el-form-item label="超时(秒)">
+              <el-input-number v-model="configForm.timeout" :min="1" :max="120" style="width:100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="最大重试">
+              <el-input-number v-model="configForm.max_retry" :min="0" :max="10" style="width:100%" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
+            <el-form-item label="自动同步">
+              <el-switch v-model="configForm.auto_sync" />
+            </el-form-item>
+          </el-col>
+        </el-row>
         <el-form-item>
-          <el-button type="primary" @click="handleSaveConfig">保存配置</el-button>
+          <el-button type="primary" @click="handleSaveConfig" :loading="saving">保存配置</el-button>
           <el-button type="success" @click="handleManualSync">立即同步</el-button>
         </el-form-item>
       </el-form>
@@ -114,17 +124,20 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { ncAPI } from '@/api/services'
+import service from '@/api/services'
 
 export default {
   name: 'NCSync',
   setup() {
     const loading = ref(false)
+    const configLoading = ref(false)
+    const saving = ref(false)
     const tableData = ref([])
     const searchForm = reactive({ data_type: '', status: '' })
     const pagination = reactive({ page: 1, pageSize: 20, total: 0 })
-    const configForm = reactive({ nc_url: '', nc_username: '', nc_password: '', auto_sync: false, sync_interval: 'daily' })
+    const configForm = reactive({ nc_url: '', api_token: '', timeout: 30, max_retry: 3, auto_sync: false })
     const syncStats = reactive({ total: 0, success: 0, failed: 0, pending: 0, retrying: 0 })
-    
+
     const getDataTypeName = (type) => ({ material: '物料', supplier: '供应商', customer: '客户', inventory: '库存', transfer: '调拨', scrap: '报废', return: '退货' }[type] || type)
     const loadStats = async () => {
       try {
@@ -141,11 +154,27 @@ export default {
       } catch (error) { console.error(error) }
       finally { loading.value = false }
     }
-    const handleSaveConfig = async () => { await ncAPI.saveConfig(configForm); ElMessage.success('配置保存成功') }
+    const loadConfig = async () => {
+      configLoading.value = true
+      try {
+        const res = await service.get('/api/nc-config')
+        if (res.code === 0) Object.assign(configForm, res.data)
+      } catch (e) { console.error(e) }
+      finally { configLoading.value = false }
+    }
+    const handleSaveConfig = async () => {
+      saving.value = true
+      try {
+        await service.put('/api/nc-config', { nc_url: configForm.nc_url, api_token: configForm.api_token, timeout: configForm.timeout, max_retry: configForm.max_retry })
+        ElMessage.success('NC配置已保存')
+      } catch (e) {
+        ElMessage.error(e?.message || '保存失败')
+      } finally { saving.value = false }
+    }
     const handleManualSync = async () => { await ncAPI.sync(); ElMessage.success('同步任务已启动'); loadData() }
-    
-    onMounted(() => { loadData(); loadStats() })
-    return { loading, tableData, searchForm, pagination, configForm, syncStats, getDataTypeName, loadData, handleSaveConfig, handleManualSync }
+
+    onMounted(() => { loadData(); loadStats(); loadConfig() })
+    return { loading, configLoading, saving, tableData, searchForm, pagination, configForm, syncStats, getDataTypeName, loadData, handleSaveConfig, handleManualSync }
   }
 }
 </script>

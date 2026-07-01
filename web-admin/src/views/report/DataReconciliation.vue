@@ -95,24 +95,50 @@ export default {
       if (!chartRef.value) return
       if (chart) { try { chart.dispose() } catch(e){} }
       chart = echarts.init(chartRef.value)
-      const top = tableData.value.slice(0, 10)
+      const top = tableData.value.slice(0, 12).reverse() // bottom→top
+      if (top.length === 0) {
+        chart.setOption({
+          title: { text: '暂无数据', left: 'center', top: 'center', textStyle: { color: '#909399', fontSize: 14 } },
+        })
+        return
+      }
       chart.setOption({
-        tooltip: { trigger: 'axis' },
-        grid: { left: 80, right: 80, top: 20, bottom: 60 },
-        xAxis: { type: 'category', data: top.map(d => d.material_code), axisLabel: { rotate: 30, fontSize: 10 } },
-        yAxis: { type: 'value', name: '数量' },
+        tooltip: { trigger: 'axis', formatter: p => `${p[0].name}<br/>WMS: ${p[0].value}  |  NC: ${p[1].value}` },
+        grid: { left: 100, right: 60, top: 10, bottom: 30 },
+        legend: { data: ['WMS', 'NC'], bottom: 0 },
+        xAxis: { type: 'value', name: '数量' },
+        yAxis: { type: 'category', data: top.map(d => d.material_name || d.material_code), axisLabel: { fontSize: 11 } },
         series: [
-          { name: 'WMS', type: 'bar', data: top.map(d => d.wms_quantity), itemStyle: { color: '#409eff', borderRadius: [6,6,6,6] } },
-          { name: 'NC', type: 'bar', data: top.map(d => d.nc_quantity), itemStyle: { color: '#67c23a', borderRadius: [6,6,6,6] } },
+          {
+            name: 'WMS', type: 'bar', data: top.map(d => d.wms_quantity),
+            itemStyle: {
+              color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+                { offset: 0, color: '#409eff' }, { offset: 1, color: '#79bbff' }
+              ]),
+              borderRadius: [0, 6, 6, 0],
+            },
+          },
+          {
+            name: 'NC', type: 'bar', data: top.map(d => d.nc_quantity),
+            itemStyle: {
+              color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+                { offset: 0, color: '#67c23a' }, { offset: 1, color: '#95d475' }
+              ]),
+              borderRadius: [0, 6, 6, 0],
+            },
+          },
         ],
       })
     }
     const handleSync = async () => {
       try {
-        await reportAPI.syncNCData(searchForm)
-        ElMessage.success('同步成功')
+        const res = await reportAPI.syncNCData(searchForm)
+        ElMessage.success(res?.message || '同步成功')
         loadData()
-      } catch (error) { console.error(error) }
+      } catch (error) {
+        const msg = error?.response?.data?.detail || error?.message || '同步失败'
+        ElMessage.error(msg)
+      }
     }
 
     onMounted(() => { loadWarehouse(); loadData() })

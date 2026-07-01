@@ -13,6 +13,7 @@ from .check import InventoryCheck, InventoryCheckOrder, InventoryCheckItem
 from .business import TransferOrder, TransferOrderItem, ScrapOrder, ScrapOrderItem, ReturnOrder, ReturnOrderItem
 from .log import OperationLog, NcSyncRecord
 from .nc_config import NcConfig
+from .system_config import SystemConfig
 from .evaluation import SupplierEvaluation
 from .purchase import PurchaseOrder, PURCHASE_STATUS
 

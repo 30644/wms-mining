@@ -60,14 +60,19 @@
           <el-input v-model="form.username" />
         </el-form-item>
         <el-form-item label="密码" prop="password" v-if="!isEdit">
-          <el-input v-model="form.password" type="password" show-password />
+          <div style="display:flex;gap:8px">
+            <el-input v-model="form.password" type="password" show-password style="flex:1" />
+            <el-button @click="generatePassword" type="primary" plain>生成密码</el-button>
+          </div>
           <div class="password-hint">密码需至少8位，包含大写字母、小写字母和数字</div>
         </el-form-item>
         <el-form-item label="姓名" prop="real_name">
           <el-input v-model="form.real_name" />
         </el-form-item>
         <el-form-item label="部门" prop="department">
-          <el-input v-model="form.department" />
+          <el-select v-model="form.department" placeholder="请选择部门" filterable clearable style="width:100%">
+            <el-option v-for="d in deptList" :key="d" :label="d" :value="d" />
+          </el-select>
         </el-form-item>
         <el-form-item label="手机号" prop="phone">
           <el-input v-model="form.phone" />
@@ -92,7 +97,7 @@
 <script>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { userAPI } from '@/api/services'
+import { userAPI, departmentAPI } from '@/api/services'
 
 const ROLE_NAME_MAP = {
   super_admin: '超级管理员',
@@ -122,6 +127,7 @@ export default {
     const isEdit = ref(false)
     const formRef = ref()
     const roleList = ref([])
+    const deptList = ref([])
     const roleNameMap = ROLE_NAME_MAP
     const form = reactive({ id: '', username: '', password: '', real_name: '', phone: '', email: '', department: '', role: '' })
     const rules = {
@@ -165,6 +171,29 @@ export default {
           label: ROLE_NAME_MAP[item.role] || item.role,
         }))
       } catch (error) { console.error('load role error:', error) }
+    }
+
+    const loadDepartments = async () => {
+      try {
+        const res = await departmentAPI.list()
+        deptList.value = (res.data?.list || []).map(d => d.name || d.department_name || '')
+      } catch (e) { console.error('load dept error:', e) }
+    }
+
+    const generatePassword = () => {
+      const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
+      const lower = 'abcdefghijkmnpqrstuvwxyz'
+      const digits = '23456789'
+      const all = upper + lower + digits
+      let pwd = ''
+      pwd += upper[Math.floor(Math.random() * upper.length)]
+      pwd += lower[Math.floor(Math.random() * lower.length)]
+      pwd += digits[Math.floor(Math.random() * digits.length)]
+      for (let i = 3; i < 12; i++) pwd += all[Math.floor(Math.random() * all.length)]
+      // shuffle
+      pwd = pwd.split('').sort(() => Math.random() - 0.5).join('')
+      form.password = pwd
+      ElMessage.success('密码已生成: ' + pwd)
     }
 
     const handleAdd = () => {
@@ -240,11 +269,12 @@ export default {
 
     const handleReset = () => { Object.assign(searchForm, { username: '', is_active: null }); loadData() }
 
-    onMounted(() => { loadData(); loadRole() })
+    onMounted(() => { loadData(); loadRole(); loadDepartments() })
     return {
       loading, tableData, searchForm, pagination, dialogVisible, dialogTitle, isEdit, formRef,
-      form, rules, roleList, roleNameMap, loadData, handleAdd, handleEdit,
+      form, rules, roleList, deptList, roleNameMap, loadData, handleAdd, handleEdit,
       handleDisable, handleEnable, handleResetPwd, handleSubmit, handleReset,
+      generatePassword,
     }
   }
 }

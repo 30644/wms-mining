@@ -8,7 +8,7 @@
 from typing import List, Optional
 import base64
 from fastapi import APIRouter, Depends, HTTPException, Query, Body, Path, status, File, UploadFile
-from sqlalchemy import and_
+from sqlalchemy import and_, func
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 from datetime import datetime
@@ -655,6 +655,57 @@ async def import_materials(
     except Exception as e:
         logger.error(f"导入物资档案异常 | 错误: {str(e)}")
         raise HTTPException(status_code=500, detail=f"导入物资档案失败: {str(e)}")
+
+
+@router.get("/emergency", summary="获取应急物资列表（低于安全库存）")
+async def get_emergency_materials(
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    """返回库存量 < 安全库存 且 安全库存>0 的物料，用于应急物资管理"""
+    try:
+        materials = db.query(Material).filter(Material.is_active == True).all()
+        result = []
+        for m in materials:
+            safety = float(m.safety_stock or 0)
+            if safety <= 0:
+                continue  # 未设置安全库存的物料不列入应急
+            total_qty = float(
+                db.query(func.coalesce(func.sum(Inventory.quantity), 0))
+                .filter(Inventory.material_id == m.id)
+                .scalar()
+            )
+            if total_qty >= safety:
+                continue  # 库存充足，无需应急
+
+            # 获取仓库、库位、仓库ID
+            inv = db.query(Inventory).filter(Inventory.material_id == m.id).first()
+            warehouse_name = ""
+            location_code = ""
+            warehouse_id = None
+            if inv and inv.location:
+                location_code = inv.location.code or ""
+                if inv.location.warehouse:
+                    warehouse_name = inv.location.warehouse.name or ""
+                    warehouse_id = inv.location.warehouse.id
+
+            result.append({
+                "id": m.id,
+                "code": m.code or "",
+                "name": m.name,
+                "specification": m.specification or "",
+                "unit": m.unit,
+                "stock_quantity": total_qty,
+                "emergency_threshold": safety,
+                "category_name": m.category.name if m.category else "",
+                "warehouse_id": warehouse_id,
+                "warehouse_name": warehouse_name,
+                "location_code": location_code,
+            })
+        return APIResponse(code=0, message="获取成功", data={"list": result, "total": len(result)})
+    except Exception as e:
+        logger.error(f"获取应急物资异常: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.get("/{material_id}", summary="获取物资档案详情")

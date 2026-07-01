@@ -65,7 +65,7 @@
         <div class="header-right">
           <!-- 通知铃铛 -->
           <el-badge :value="unreadCount" :hidden="!unreadCount" :max="99" class="bell-badge">
-            <el-icon :size="20" class="bell-icon" @click="$router.push('/system/notifications')"><Bell /></el-icon>
+            <el-icon :size="20" class="bell-icon" @click="$router.push('/system/notification')"><Bell /></el-icon>
           </el-badge>
 
           <!-- 用户 -->
@@ -78,7 +78,6 @@
             <template #dropdown>
               <el-dropdown-menu>
                 <el-dropdown-item command="profile"><el-icon><User /></el-icon>个人中心</el-dropdown-item>
-                <el-dropdown-item command="settings"><el-icon><Setting /></el-icon>系统设置</el-dropdown-item>
                 <el-dropdown-item divided command="logout"><el-icon><SwitchButton /></el-icon>退出登录</el-dropdown-item>
               </el-dropdown-menu>
             </template>
@@ -168,34 +167,47 @@ export default {
 
 /* ===== 侧边栏 ===== */
 .sidebar {
-  background: #0f172a;
-  transition: width 0.25s ease;
+  background: linear-gradient(180deg, #0c1222 0%, #111827 30%, #0f172a 100%);
+  transition: width 0.35s var(--ease-in-out, cubic-bezier(0.65,0,0.35,1));
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid rgba(255,255,255,0.04);
+  position: relative;
+}
+.sidebar::after {
+  content: '';
+  position: absolute;
+  top: 0; right: 0; bottom: 0;
+  width: 1px;
+  background: linear-gradient(180deg,
+    transparent 0%,
+    rgba(79,126,255,0.25) 15%,
+    rgba(79,126,255,0.08) 50%,
+    rgba(79,126,255,0.02) 85%,
+    transparent 100%);
+  pointer-events: none;
 }
 
 .logo {
   height: 60px;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 16px;
+  gap: 12px;
+  padding: 0 18px;
   flex-shrink: 0;
   border-bottom: 1px solid rgba(255,255,255,0.05);
+  background: rgba(0,0,0,0.2);
 }
 .logo-icon {
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
+  display: flex; align-items: center; flex-shrink: 0;
+  filter: drop-shadow(0 2px 6px rgba(79,126,255,0.35));
 }
 .logo .title {
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 700;
   color: #f1f5f9;
   white-space: nowrap;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.4px;
 }
 
 /* 菜单 */
@@ -203,53 +215,80 @@ export default {
   border-right: none !important;
   flex: 1;
   overflow-y: auto;
-  padding: 8px 0;
+  padding: 10px 4px;
   background: transparent !important;
 }
 .sidebar-menu :deep(.el-menu-item),
 .sidebar-menu :deep(.el-sub-menu__title) {
-  height: 44px;
-  line-height: 44px;
+  height: 40px;
+  line-height: 40px;
   margin: 2px 8px;
   border-radius: 8px;
-  transition: all 0.15s ease;
+  transition: all 0.2s var(--ease-out, cubic-bezier(0.16,1,0.3,1));
+  font-size: 13.5px;
+  color: #9ca3af !important;
 }
 .sidebar-menu :deep(.el-menu-item:hover),
 .sidebar-menu :deep(.el-sub-menu__title:hover) {
   background-color: rgba(255,255,255,0.06) !important;
+  color: #d1d5db !important;
 }
 .sidebar-menu :deep(.el-menu-item.is-active) {
-  background: linear-gradient(135deg, #1a56db, #3b82f6) !important;
-  color: #fff !important;
-  font-weight: 500;
-  box-shadow: 0 4px 12px rgba(26,86,219,0.3);
+  background: linear-gradient(135deg, rgba(79,126,255,0.25), rgba(79,126,255,0.12)) !important;
+  color: #ffffff !important;
+  font-weight: 600;
+  box-shadow:
+    0 0 0 1px rgba(79,126,255,0.2),
+    inset 0 1px 0 rgba(255,255,255,0.05);
+  letter-spacing: 0.2px;
 }
-.sidebar-menu :deep(.el-menu-item.is-active .el-icon) { color: #fff !important; }
-.sidebar-menu :deep(.el-sub-menu.is-active > .el-sub-menu__title) { color: #60a5fa !important; }
+.sidebar-menu :deep(.el-menu-item.is-active .el-icon) {
+  color: #93b5ff !important;
+}
+.sidebar-menu :deep(.el-sub-menu.is-active > .el-sub-menu__title) {
+  color: #93b5ff !important;
+  font-weight: 600;
+}
 .sidebar-menu :deep(.el-menu-item .el-icon),
-.sidebar-menu :deep(.el-sub-menu__title .el-icon) { font-size: 18px; }
+.sidebar-menu :deep(.el-sub-menu__title .el-icon) {
+  font-size: 17px;
+  color: #6b7280;
+  transition: all 0.2s ease;
+}
+.sidebar-menu :deep(.el-menu-item:hover .el-icon),
+.sidebar-menu :deep(.el-sub-menu__title:hover .el-icon) {
+  color: #9ca3af;
+  transform: scale(1.08);
+}
+.sidebar-menu :deep(.el-menu-item.is-active .el-icon) { color: #93b5ff !important; }
 
-/* 子菜单缩进 */
+/* 子菜单 */
+.sidebar-menu :deep(.el-menu--inline) {
+  background: rgba(0,0,0,0.12) !important;
+  border-radius: 6px;
+  margin: 0 12px;
+  padding: 4px 0 !important;
+}
 .sidebar-menu :deep(.el-menu--inline .el-menu-item) {
-  padding-left: 48px !important;
-  margin: 1px 8px;
+  padding-left: 52px !important;
+  margin: 1px 4px;
+  font-size: 14px !important;
+  height: 38px !important;
+  line-height: 38px !important;
+  text-align: center;
+  justify-content: center;
 }
 .sidebar-menu :deep(.el-menu--inline .el-menu-item.is-active) {
-  background: linear-gradient(135deg, #1a56db, #3b82f6) !important;
+  background: rgba(79,126,255,0.18) !important;
+  box-shadow: 0 0 0 1px rgba(79,126,255,0.15);
 }
 
-/* 折叠时 */
+/* 折叠 */
 .sidebar-menu :deep(.el-menu--collapse .el-menu-item) {
-  margin: 2px auto;
-  width: 44px;
-  padding: 0 !important;
-  justify-content: center;
+  margin: 2px auto; width: 40px; padding: 0 !important; justify-content: center;
 }
 .sidebar-menu :deep(.el-menu--collapse .el-sub-menu__title) {
-  margin: 2px auto;
-  width: 44px;
-  padding: 0 !important;
-  justify-content: center;
+  margin: 2px auto; width: 40px; padding: 0 !important; justify-content: center;
 }
 
 /* ===== 顶部导航 ===== */
@@ -257,58 +296,89 @@ export default {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: rgba(255,255,255,0.85);
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid #f1f5f9;
-  padding: 0 20px;
+  background: rgba(255,255,255,0.92);
+  backdrop-filter: blur(20px) saturate(1.5);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  border-bottom: 1px solid rgba(0,0,0,0.06);
+  padding: 0 24px;
   height: 56px !important;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+  position: relative;
+  z-index: 10;
 }
 
-.header-left { display: flex; align-items: center; gap: 14px; }
+.header-left { display: flex; align-items: center; gap: 16px; }
 
 .collapse-btn {
   font-size: 18px;
   cursor: pointer;
-  color: #64748b;
-  padding: 4px;
-  border-radius: 6px;
-  transition: all 0.15s;
+  color: #9ca3af;
+  padding: 6px;
+  border-radius: 8px;
+  transition: all 0.2s ease;
 }
-.collapse-btn:hover { color: var(--primary); background: #f1f5f9; }
+.collapse-btn:hover {
+  color: var(--primary, #4f7eff);
+  background: #f0f4ff;
+}
 
-.header-right { display: flex; align-items: center; gap: 16px; }
+.header-right { display: flex; align-items: center; gap: 18px; }
 .bell-badge { cursor: pointer; }
-.bell-icon { color: #606266; transition: color 0.2s; }
-.bell-icon:hover { color: #409eff; }
+.bell-icon {
+  color: #9ca3af;
+  transition: all 0.2s ease;
+  font-size: 18px;
+}
+.bell-icon:hover {
+  color: var(--primary, #4f7eff);
+  transform: scale(1.08);
+}
 
 .user-info {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   cursor: pointer;
-  padding: 4px 10px;
-  border-radius: 8px;
-  transition: background 0.15s;
+  padding: 5px 12px 5px 5px;
+  border-radius: 10px;
+  transition: all 0.2s ease;
+  border: 1px solid transparent;
 }
-.user-info:hover { background: #f1f5f9; }
-.user-avatar { background: linear-gradient(135deg, #1a56db, #3b82f6); color: #fff; font-weight: 600; font-size: 14px; }
-.username { color: #1e293b; font-size: 14px; font-weight: 500; }
-.arrow { font-size: 14px; color: #94a3b8; }
+.user-info:hover {
+  background: #f9fafb;
+  border-color: #e5e7eb;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+}
+.user-avatar {
+  background: linear-gradient(135deg, #4f7eff, #7b9aff);
+  color: #fff;
+  font-weight: 700;
+  font-size: 13px;
+  box-shadow: 0 2px 6px rgba(79,126,255,0.25);
+}
+.username { color: #111827; font-size: 13.5px; font-weight: 600; }
+.arrow { font-size: 13px; color: #9ca3af; transition: transform 0.2s ease; }
+.user-info:hover .arrow { transform: rotate(180deg); }
 
 /* ===== 内容区 ===== */
 .main-content {
-  background: #f1f5f9;
-  padding: 20px;
+  background:
+    radial-gradient(ellipse at 15% 0%, rgba(79,126,255,0.025) 0%, transparent 55%),
+    radial-gradient(ellipse at 85% 100%, rgba(124,111,247,0.015) 0%, transparent 55%),
+    #f0f2f5;
+  padding: 24px;
   overflow-y: auto;
 }
 
 /* 页面切换动画 */
-.page-fade-enter-active { transition: opacity 0.2s ease, transform 0.2s ease; }
-.page-fade-leave-active { transition: opacity 0.15s ease, transform 0.15s ease; }
-.page-fade-enter-from { opacity: 0; transform: translateY(8px); }
-.page-fade-leave-to { opacity: 0; transform: translateY(-4px); }
+.page-fade-enter-active { transition: all 0.3s var(--ease-out, cubic-bezier(0.16,1,0.3,1)); }
+.page-fade-leave-active { transition: all 0.15s var(--ease-out, cubic-bezier(0.16,1,0.3,1)); }
+.page-fade-enter-from { opacity: 0; transform: translateY(12px); }
+.page-fade-leave-to { opacity: 0; transform: translateY(-6px); }
 
 /* logo文字淡入 */
-.fade-text-enter-active, .fade-text-leave-active { transition: opacity 0.15s ease; }
-.fade-text-enter-from, .fade-text-leave-to { opacity: 0; }
+.fade-text-enter-active { transition: all 0.3s ease; }
+.fade-text-leave-active { transition: all 0.15s ease; }
+.fade-text-enter-from { opacity: 0; transform: translateX(-8px); }
+.fade-text-leave-to { opacity: 0; }
 </style>

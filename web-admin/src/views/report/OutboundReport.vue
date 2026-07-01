@@ -18,9 +18,6 @@
             start-placeholder="开始" end-placeholder="结束" value-format="YYYY-MM-DD"
             />
         </el-form-item>
-        <el-form-item label="TOP N">
-          <el-input-number v-model="form.top_n" :min="5" :max="100" style="width:120px" />
-        </el-form-item>
         <el-form-item>
           <el-button type="primary" @click="loadData">查询</el-button>
           <el-button @click="handleReset">重置</el-button>
@@ -29,20 +26,31 @@
 
       <div ref="chartRef" style="height:350px; margin-bottom:16px"></div>
 
-      <el-table :data="tableData" v-loading="loading" border stripe max-height="400">
+      <el-table :data="tableData" v-loading="loading" border stripe max-height="400" empty-text="暂无出库数据">
         <el-table-column type="index" label="#" width="50" />
         <el-table-column prop="period" label="周期" width="100" sortable />
-        <el-table-column prop="material_code" label="物料编码" width="120" />
-        <el-table-column prop="material_name" label="物料名称" min-width="150" show-overflow-tooltip />
-        <el-table-column prop="specification" label="规格" width="100" />
-        <el-table-column prop="unit" label="单位" width="60" />
-        <el-table-column prop="outbound_count" label="出库次数" width="90" sortable />
-        <el-table-column prop="total_quantity" label="出库总量" width="100" sortable />
-        <el-table-column label="出库金额" width="120" sortable>
+        <el-table-column prop="department" label="领用部门" min-width="130" sortable />
+        <el-table-column prop="order_count" label="出库单数" width="100" sortable />
+        <el-table-column prop="total_quantity" label="出库总量" width="110" sortable />
+        <el-table-column label="出库金额" width="140" sortable>
           <template #default="{ row }">¥{{ row.total_amount?.toLocaleString() }}</template>
         </el-table-column>
       </el-table>
     </el-card>
+
+    <!-- 部门下钻对话框 -->
+    <el-dialog v-model="detailVisible" :title="`${detailDept} - 领料明细`" width="900px" @open="loadDetail">
+      <el-table :data="detailData" v-loading="detailLoading" border stripe max-height="500" empty-text="暂无明细数据">
+        <el-table-column type="index" label="#" width="50" />
+        <el-table-column prop="period" label="周期" width="100" sortable />
+        <el-table-column prop="department" label="领用部门" width="120" />
+        <el-table-column prop="order_count" label="出库单数" width="100" />
+        <el-table-column prop="total_quantity" label="出库总量" width="110" />
+        <el-table-column label="出库金额" width="140" sortable>
+          <template #default="{ row }">¥{{ row.total_amount?.toLocaleString() }}</template>
+        </el-table-column>
+      </el-table>
+    </el-dialog>
   </div>
 </template>
 
@@ -62,18 +70,25 @@ export default {
     const form = reactive({
       period: 'month',
       dateRange: null,
-      top_n: 20,
     })
+
+    // drill-down
+    const detailVisible = ref(false)
+    const detailDept = ref('')
+    const detailData = ref([])
+    const detailLoading = ref(false)
+
+    const periodLabel = (p) => ({ month: '月', quarter: '季度', year: '年' }[p] || '月')
 
     async function loadData() {
       loading.value = true
       try {
-        const params = { period: form.period, top_n: form.top_n }
+        const params = { period: form.period }
         if (form.dateRange) {
           params.start_date = form.dateRange[0]
           params.end_date = form.dateRange[1]
         }
-        const res = await reportAPI.outboundFrequency(params)
+        const res = await reportAPI.departmentCost(params)
         tableData.value = res.data || []
         await nextTick()
         renderChart()
@@ -81,36 +96,64 @@ export default {
       finally { loading.value = false }
     }
 
+    async function loadDetail() {
+      detailLoading.value = true
+      try {
+        const params = { period: form.period, department: detailDept.value }
+        if (form.dateRange) {
+          params.start_date = form.dateRange[0]
+          params.end_date = form.dateRange[1]
+        }
+        const res = await reportAPI.departmentCost(params)
+        detailData.value = res.data || []
+      } catch (e) { console.error(e) }
+      finally { detailLoading.value = false }
+    }
+
     function renderChart() {
       if (!chartRef.value) return
       if (chart) { try { chart.dispose() } catch(e){} }
       chart = echarts.init(chartRef.value)
-      const data = tableData.value.slice(0, 15).reverse()
+
+      // aggregate by department
+      const deptMap = {}
+      tableData.value.forEach(r => {
+        deptMap[r.department] = (deptMap[r.department] || 0) + r.total_amount
+      })
+      const sorted = Object.entries(deptMap).sort((a, b) => b[1] - a[1]).slice(0, 12)
+
+      if (sorted.length === 0) {
+        chart.setOption({
+          title: { text: '暂无出库数据', left: 'center', top: 'center', textStyle: { color: '#909399', fontSize: 14 } },
+        })
+        return
+      }
+
       chart.setOption({
-        tooltip: { trigger: 'axis' },
-        grid: { left: 80, right: 80, top: 30, bottom: 60 },
-        xAxis: { type: 'category', data: data.map(d => d.material_code), axisLabel: { rotate: 30, fontSize: 10 } },
-        yAxis: { type: 'value', name: '次数 / 金额' },
-        series: [
-          {
-            name: '出库次数', type: 'bar', data: data.map(d => d.outbound_count),
-            itemStyle: {
-              color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
-                { offset: 0, color: '#409eff' }, { offset: 1, color: '#79bbff' }
-              ]),
-              borderRadius: [6, 6, 6, 6],
-            },
+        tooltip: { trigger: 'axis', formatter: p => `${p[0].name}<br/>¥${p[0].value.toLocaleString()}<br/><span style="color:#909399;font-size:11px">点击查看明细</span>` },
+        grid: { left: 100, right: 40, top: 20, bottom: 50 },
+        xAxis: { type: 'value', name: '金额(¥)' },
+        yAxis: { type: 'category', data: sorted.map(s => s[0]).reverse(), axisLabel: { fontSize: 12 } },
+        series: [{
+          type: 'bar', data: sorted.map(s => s[1]).reverse(),
+          itemStyle: {
+            color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+              { offset: 0, color: '#409eff' }, { offset: 1, color: '#67c23a' }
+            ]),
+            borderRadius: [6, 6, 6, 6],
           },
-          {
-            name: '出库金额', type: 'bar', data: data.map(d => d.total_amount),
-            itemStyle: {
-              color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
-                { offset: 0, color: '#67c23a' }, { offset: 1, color: '#95d475' }
-              ]),
-              borderRadius: [6, 6, 6, 6],
-            },
+          emphasis: {
+            itemStyle: { color: '#e6a23c' },
           },
-        ]
+        }],
+      })
+
+      chart.off('click')
+      chart.on('click', params => {
+        if (params.componentType === 'series') {
+          detailDept.value = params.name
+          detailVisible.value = true
+        }
       })
     }
 
@@ -119,13 +162,11 @@ export default {
     function handleReset() {
       form.period = 'month'
       form.dateRange = null
-      form.top_n = 20
       loadData()
     }
 
     watch(() => form.period, () => loadData())
     watch(() => form.dateRange, () => { if (form.dateRange) loadData() })
-    watch(() => form.top_n, () => loadData())
 
     onMounted(() => { loadData(); window.addEventListener('resize', onResize) })
     onBeforeUnmount(() => {
@@ -133,7 +174,7 @@ export default {
       try { chart?.dispose() } catch(e){}
     })
 
-    return { loading, tableData, chartRef, form, loadData, handleReset }
+    return { loading, tableData, chartRef, form, loadData, handleReset, detailVisible, detailDept, detailData, detailLoading, loadDetail }
   }
 }
 </script>

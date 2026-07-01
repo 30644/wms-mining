@@ -1,19 +1,18 @@
 {
-  "name": "warehouse-management-system",
-  "version": "1.0.0",
-  "description": "本系统为大红柳滩矿区专用智能仓储管理系统，实现库房-货架-库位三级精准定位管理，支持多角色权限控制和领料审批流程。后端使用Python + FastAPI，前端包括微信小程序和Web管理后台，数据库为MySQL。",
-  "main": "index.js",
-  "directories": {
-    "doc": "docs"
-  },
+  "name": "wms-mobile", "version": "1.0.0",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev:h5": "uni", "dev:mp-weixin": "uni -p mp-weixin",
+    "build:h5": "uni build", "build:mp-weixin": "uni build -p mp-weixin"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs",
   "dependencies": {
-    "playwright": "^1.60.0"
+    "@dcloudio/uni-app": "3.0.0-alpha-5010220260604001","@dcloudio/uni-app-plus": "3.0.0-alpha-5010220260604001",
+    "@dcloudio/uni-components": "3.0.0-alpha-5010220260604001","@dcloudio/uni-h5": "3.0.0-alpha-5010220260604001",
+    "@dcloudio/uni-mp-weixin": "3.0.0-alpha-5010220260604001","axios": "^1.6.0",
+    "pinia": "^2.1.0","vue": "^3.4.0","vue-router": "^4.3.0"
+  },
+  "devDependencies": {
+    "@dcloudio/types": "^3.4.0","@dcloudio/uni-automator": "3.0.0-alpha-5010220260604001",
+    "@dcloudio/uni-cli-shared": "3.0.0-alpha-5010220260604001","@dcloudio/vite-plugin-uni": "3.0.0-alpha-5010220260604001",
+    "sass": "^1.69.0","vite": "^5.2.0"
   }
 }

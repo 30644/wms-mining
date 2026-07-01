@@ -120,36 +120,27 @@ export default {
   min-height: 100vh;
   position: relative;
   overflow: hidden;
-  background: #0b1120;
+  background: #080c16;
 }
 
 /* 抽象背景形状 */
-.login-bg {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-}
-.bg-shape {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(80px);
-  opacity: 0.4;
-}
+.login-bg { position: absolute; inset: 0; overflow: hidden; }
+.bg-shape { position: absolute; border-radius: 50%; filter: blur(100px); opacity: 0.35; }
 .bg-shape-1 {
-  width: 500px; height: 500px;
-  background: linear-gradient(135deg, #1a56db, #3b82f6);
-  top: -100px; left: -100px;
+  width: 560px; height: 560px;
+  background: radial-gradient(circle, #4f7eff, #2449c8);
+  top: -120px; left: -80px;
   animation: float 8s ease-in-out infinite;
 }
 .bg-shape-2 {
-  width: 400px; height: 400px;
-  background: linear-gradient(135deg, #1e40af, #60a5fa);
-  bottom: -80px; right: -80px;
+  width: 420px; height: 420px;
+  background: radial-gradient(circle, #7c6ff7, #4a3fc4);
+  bottom: -100px; right: -60px;
   animation: float 10s ease-in-out infinite reverse;
 }
 .bg-shape-3 {
-  width: 300px; height: 300px;
-  background: linear-gradient(135deg, #2563eb, #1a56db);
+  width: 320px; height: 320px;
+  background: radial-gradient(circle, #4f7eff, #1e3a8a);
   top: 50%; left: 50%;
   transform: translate(-50%, -50%);
   animation: float 12s ease-in-out infinite 2s;
@@ -162,14 +153,18 @@ export default {
 }
 
 .login-box {
-  width: 400px;
-  padding: 40px;
-  background: rgba(255,255,255,0.97);
-  border-radius: 16px;
-  box-shadow: 0 25px 50px rgba(0,0,0,0.25);
+  width: 420px;
+  padding: 48px 40px;
+  background: rgba(255,255,255,0.95);
+  border-radius: 24px;
+  box-shadow:
+    0 32px 64px rgba(0,0,0,0.28),
+    0 0 0 1px rgba(255,255,255,0.08) inset,
+    0 0 0 1px rgba(0,0,0,0.04);
   position: relative;
   z-index: 1;
-  backdrop-filter: blur(20px);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
 }
 
 .login-header {
@@ -211,7 +206,7 @@ export default {
   box-shadow: 0 0 0 1px #94a3b8 inset;
 }
 .login-form :deep(.el-input__wrapper.is-focus) {
-  box-shadow: 0 0 0 2px #1a56db inset;
+  box-shadow: 0 0 0 2px #4f7eff inset !important;
 }
 .login-form :deep(.el-input__inner) {
   height: 42px;

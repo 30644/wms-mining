@@ -232,15 +232,17 @@ class NcSyncService:
     @staticmethod
     def sync_inventory_to_nc(
         material_id: int,
-        db: Session = None
+        db: Session = None,
+        timeout: int = None
     ) -> Tuple[bool, str]:
         """
         同步库存数据到用友NC6.5
-        
+
         参数：
         - material_id: 物资ID
         - db: 数据库会话
-        
+        - timeout: HTTP超时秒数
+
         返回：(成功标志, 消息)
         """
         try:
@@ -248,14 +250,14 @@ class NcSyncService:
             if not material:
                 logger.warning(f"同步库存失败: 物资不存在 | 物资ID: {material_id}")
                 return False, "物资不存在"
-            
+
             # 查询物资总库存
             inventories = db.query(Inventory).filter(
                 Inventory.material_id == material_id
             ).all()
-            
+
             total_quantity = sum(float(inv.quantity) for inv in inventories)
-            
+
             # 准备同步数据
             sync_data = {
                 "material_code": material.nc_code or material.code,
@@ -267,11 +269,12 @@ class NcSyncService:
                 "sync_time": beijing_now().isoformat(),
                 "timestamp": beijing_now().timestamp()
             }
-            
+
             # 调用NC接口
             result = NcSyncService._call_nc_api(
                 endpoint="/api/inventory/sync",
-                data=sync_data
+                data=sync_data,
+                timeout=timeout
             )
             
             if not result:

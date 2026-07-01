@@ -72,13 +72,13 @@ export default {
 
     const handleDownload = async (row) => {
       try {
-        const res = await backupAPI.download(row.filename)
-        const blob = new Blob([res], { type: 'application/octet-stream' })
+        const response = await backupAPI.download(row.filename)
+        const blob = response.data || response
         const url = window.URL.createObjectURL(blob)
-        const link = document.createElement('a')
-        link.href = url
-        link.download = row.filename
-        link.click()
+        const a = document.createElement('a')
+        a.href = url
+        a.download = row.filename
+        a.click()
         window.URL.revokeObjectURL(url)
       } catch (e) {
         ElMessage.error('下载失败')

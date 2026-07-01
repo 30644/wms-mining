@@ -271,18 +271,6 @@ export const MENU_CONFIG = [
           ROLES.WAREHOUSE_MANAGER,
         ],
       },
-      {
-        path: "/system/user",
-        name: "UserList",
-        title: "用户管理",
-        roles: [ROLES.SUPER_ADMIN],
-      },
-      {
-        path: "/system/role",
-        name: "RoleList",
-        title: "角色管理",
-        roles: [ROLES.SUPER_ADMIN],
-      },
     ],
   },
   {
@@ -377,6 +365,12 @@ export const MENU_CONFIG = [
           ROLES.WAREHOUSE_MANAGER,
           ROLES.WAREHOUSE_OPERATOR,
         ],
+      },
+      {
+        path: "/inventory/emergency",
+        name: "EmergencyMaterial",
+        title: "应急物资",
+        roles: [ROLES.SUPER_ADMIN, ROLES.WAREHOUSE_MANAGER, ROLES.WAREHOUSE_OPERATOR],
       },
     ],
   },
@@ -501,26 +495,42 @@ export const MENU_CONFIG = [
     ],
   },
   {
-    path: "/repair-kit/list",
-    name: "RepairKitList",
-    title: "维修套包",
-    icon: "Box",
-    roles: [ROLES.SUPER_ADMIN, ROLES.WAREHOUSE_MANAGER],
-  },
-  {
-    path: "/inventory/emergency",
-    name: "EmergencyMaterial",
-    title: "应急物资",
-    icon: "Bell",
-    roles: [ROLES.SUPER_ADMIN, ROLES.WAREHOUSE_MANAGER, ROLES.WAREHOUSE_OPERATOR],
-  },
-  {
     path: "/system",
     name: "System",
     title: "系统设置",
     icon: "Setting",
     roles: [ROLES.SUPER_ADMIN],
     children: [
+      {
+        path: "/system/user",
+        name: "UserList",
+        title: "用户管理",
+        roles: [ROLES.SUPER_ADMIN],
+      },
+      {
+        path: "/system/role",
+        name: "RoleList",
+        title: "角色管理",
+        roles: [ROLES.SUPER_ADMIN],
+      },
+      {
+        path: "/system/notification",
+        name: "NotificationList",
+        title: "消息通知",
+        roles: [ROLES.SUPER_ADMIN],
+      },
+      {
+        path: "/system/backup",
+        name: "DataBackup",
+        title: "数据备份",
+        roles: [ROLES.SUPER_ADMIN],
+      },
+      {
+        path: "/system/config",
+        name: "SystemConfig",
+        title: "系统参数",
+        roles: [ROLES.SUPER_ADMIN],
+      },
       {
         path: "/system/log",
         name: "OperationLog",

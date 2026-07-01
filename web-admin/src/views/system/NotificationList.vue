@@ -47,7 +47,7 @@
 </template>
 
 <script>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { notificationAPI } from '@/api/services'
 
@@ -61,7 +61,14 @@ export default {
     const pageSize = ref(20)
     const total = ref(0)
 
-    const unreadCount = computed(() => list.value.filter(n => !n.is_read).length)
+    const unreadCount = ref(0)
+
+    const fetchUnreadCount = async () => {
+      try {
+        const res = await notificationAPI.unreadCount()
+        unreadCount.value = res.data?.count || 0
+      } catch (e) { /* silent */ }
+    }
 
     const loadData = async () => {
       loading.value = true
@@ -83,6 +90,7 @@ export default {
       try {
         await notificationAPI.markRead(row.id)
         row.is_read = true
+        fetchUnreadCount()
         ElMessage.success('已标记为已读')
       } catch (e) {
         ElMessage.error('操作失败')
@@ -93,13 +101,14 @@ export default {
       try {
         await notificationAPI.markAllRead()
         list.value.forEach(n => n.is_read = true)
+        fetchUnreadCount()
         ElMessage.success('全部已读')
       } catch (e) {
         ElMessage.error('操作失败')
       }
     }
 
-    onMounted(() => loadData())
+    onMounted(() => { loadData(); fetchUnreadCount() })
 
     return { loading, tab, list, page, pageSize, total, unreadCount,
              loadData, markRead, markAllRead }

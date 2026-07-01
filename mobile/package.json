@@ -1,0 +1,29 @@
+{
+  "name": "mobile",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@dcloudio/types": "^3.4.31",
+    "@dcloudio/uni-app": "^3.0.0-alpha-5010220260604001",
+    "@dcloudio/uni-mp-compiler": "^3.0.0-alpha-5010220260604001",
+    "@dcloudio/uni-mp-vite": "^3.0.0-alpha-5010220260604001",
+    "@dcloudio/uni-mp-vue": "^3.0.0-alpha-5010220260604001",
+    "@dcloudio/uni-mp-weixin": "^3.0.0-alpha-5010220260604001",
+    "@dcloudio/vite-plugin-uni": "^3.0.0-alpha-5010220260604001",
+    "axios": "^1.17.0",
+    "pinia": "^2.1.7",
+    "vue": "^3.4.21"
+  },
+  "devDependencies": {
+    "@dcloudio/uni-cli-shared": "^3.0.0-alpha-5010220260604001",
+    "vite": "^5.4.21"
+  }
+}

@@ -54,10 +54,11 @@ const TurnoverReport = () => import("../views/report/TurnoverReport.vue");
 const SlowMovingReport = () => import("../views/report/SlowMovingReport.vue");
 const PostApprovalList = () => import("../views/outbound/PostApprovalList.vue");
 const EmergencyMaterial = () => import("../views/inventory/EmergencyMaterial.vue");
-const RepairKitCreate = () => import("../views/repair_kit/RepairKitCreate.vue");
-const RepairKitList = () => import("../views/repair_kit/RepairKitList.vue");
+// RepairKit deferred: model not yet implemented
 const DataBackup = () => import("../views/system/DataBackup.vue");
 const NotificationList = () => import("../views/system/NotificationList.vue");
+const NcConfig = () => import("../views/system/NcConfig.vue");
+const SystemConfig = () => import("../views/system/SystemConfig.vue");
 
 // 静态路由配置
 const staticRoutes = [
@@ -501,8 +502,8 @@ const businessRoutes = [
   {
     path: "/report/turnover",
     name: "InventoryTurnover",
-    component: InventoryTurnover,
-    meta: { title: "周转率分析", requiresAuth: true, permission: "report:view" },
+    component: TurnoverReport,
+    meta: { title: "库存分析", requiresAuth: true, permission: "report:view" },
   },
   {
     path: "/report/inventory-age",
@@ -559,25 +560,7 @@ const businessRoutes = [
     component: EmergencyMaterial,
     meta: { title: "应急物资", requiresAuth: true, permission: "inventory:query" },
   },
-  // 维修套包
-  {
-    path: "/repair-kit",
-    name: "RepairKit",
-    redirect: "/repair-kit/list",
-    meta: { title: "维修套包", requiresAuth: true },
-  },
-  {
-    path: "/repair-kit/list",
-    name: "RepairKitList",
-    component: RepairKitList,
-    meta: { title: "套包列表", requiresAuth: true, permission: "repair_kit:list" },
-  },
-  {
-    path: "/repair-kit/create",
-    name: "RepairKitCreate",
-    component: RepairKitCreate,
-    meta: { title: "创建套包", requiresAuth: true, permission: "repair_kit:create" },
-  },
+  // 维修套包 - 暂未实现（RepairKit 模型缺失）
   // 系统工具
   {
     path: "/system/backup",
@@ -628,6 +611,18 @@ const businessRoutes = [
     name: "OperationLog",
     component: OperationLog,
     meta: { title: "操作日志", requiresAuth: true, permission: "user:list" },
+  },
+  {
+    path: "/system/nc-config",
+    name: "NcConfig",
+    component: NcConfig,
+    meta: { title: "NC同步配置", requiresAuth: true, permission: "nc:config" },
+  },
+  {
+    path: "/system/config",
+    name: "SystemConfig",
+    component: SystemConfig,
+    meta: { title: "系统参数", requiresAuth: true, permission: "user:list" },
   },
   {
     path: "/system/department",
