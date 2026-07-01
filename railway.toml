@@ -1,6 +1,10 @@
+[service]
+name = "wms-backend"
+rootDirectory = "backend"
+
 [build]
 builder = "nixpacks"
+buildCommand = "pip install -r requirements.txt"
 
-[build.nixpacks]
-buildCommand = "cd backend && pip install -r requirements.txt"
-startCommand = "cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT"
+[deploy]
+startCommand = "uvicorn app.main:app --host 0.0.0.0 --port $PORT"
