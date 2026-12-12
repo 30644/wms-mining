@@ -1,0 +1,270 @@
+/* ==========================================================================
+   WMS 表格增强样式（配合 table-toolkit.js 使用）
+   目标：1) 所有表格一屏自适应列宽，无横向滚动；
+        2) 表头/单元格单行省略，鼠标悬停看全文；
+        3) 表格上方提供按列筛选工具栏。
+   ========================================================================== */
+
+/* ---------- 表格自适应 ---------- */
+.wms-tt-fit table.el-table__header,
+.wms-tt-fit table.el-table__body {
+  table-layout: fixed !important;
+  width: 100% !important;
+}
+
+.wms-tt-fit .cell {
+  white-space: nowrap !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  width: auto !important;
+  max-width: 100%;
+}
+
+.wms-tt-fit .el-table__header th .cell {
+  white-space: nowrap !important;
+}
+
+/* 测量天然列宽时，禁止换行 */
+.wms-tt-measuring .cell {
+  white-space: nowrap !important;
+}
+
+/* 自适应后底部/顶部滚动条已无意义，隐藏顶部同步滚动条 */
+.wms-tt-fit .tsw-top-scrollbar {
+  display: none !important;
+}
+
+/* ---------- 筛选工具栏 ---------- */
+.wms-tt-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  margin-bottom: 6px;
+  background: #f7f9fc;
+  border: 1px solid #e6ebf2;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #475569;
+  line-height: 1.4;
+  box-sizing: border-box;
+}
+
+.wms-tt-bar * {
+  box-sizing: border-box;
+}
+
+.wms-tt-bar .wms-tt-title {
+  font-weight: 600;
+  color: #1e293b;
+  padding-right: 2px;
+}
+
+.wms-tt-bar .wms-tt-select,
+.wms-tt-bar .wms-tt-input {
+  height: 26px;
+  border: 1px solid #d5dde8;
+  border-radius: 4px;
+  background: #fff;
+  color: #334155;
+  font-size: 12px;
+  padding: 0 6px;
+  outline: none;
+  vertical-align: middle;
+}
+
+.wms-tt-bar .wms-tt-select {
+  max-width: 150px;
+}
+
+.wms-tt-bar .wms-tt-input {
+  width: 170px;
+}
+
+.wms-tt-bar .wms-tt-select:focus,
+.wms-tt-bar .wms-tt-input:focus {
+  border-color: #409eff;
+  box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.12);
+}
+
+.wms-tt-bar .wms-tt-btn {
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid #d5dde8;
+  border-radius: 4px;
+  background: #fff;
+  color: #334155;
+  font-size: 12px;
+  line-height: 24px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.wms-tt-bar .wms-tt-btn:hover {
+  border-color: #409eff;
+  color: #409eff;
+}
+
+.wms-tt-bar .wms-tt-btn.is-primary {
+  background: #409eff;
+  border-color: #409eff;
+  color: #fff;
+}
+
+.wms-tt-bar .wms-tt-btn.is-primary:hover {
+  background: #66b1ff;
+  border-color: #66b1ff;
+  color: #fff;
+}
+
+.wms-tt-bar .wms-tt-btn.is-active {
+  background: #ecf5ff;
+  border-color: #409eff;
+  color: #1f6fd0;
+}
+
+.wms-tt-bar .wms-tt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.wms-tt-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 4px 0 9px;
+  border-radius: 12px;
+  background: #ecf5ff;
+  border: 1px solid #b6d9ff;
+  color: #1f6fd0;
+  font-size: 12px;
+  max-width: 260px;
+}
+
+.wms-tt-chip .wms-tt-chip-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wms-tt-chip .wms-tt-chip-x {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #6b9fd8;
+  font-size: 13px;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.wms-tt-chip .wms-tt-chip-x:hover {
+  background: #d3e8ff;
+  color: #1f6fd0;
+}
+
+.wms-tt-bar .wms-tt-spacer {
+  flex: 1 1 0;
+  min-width: 8px;
+}
+
+.wms-tt-bar .wms-tt-count {
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.wms-tt-bar .wms-tt-count b {
+  color: #1e293b;
+  font-weight: 600;
+}
+
+/* ---------- 列设置面板 ---------- */
+.wms-tt-panel {
+  position: fixed;
+  z-index: 3000;
+  width: 232px;
+  max-height: 360px;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+  font-size: 12px;
+  color: #334155;
+}
+
+.wms-tt-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-bottom: 1px solid #eef2f7;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.wms-tt-panel-body {
+  padding: 6px 4px;
+  overflow: auto;
+  flex: 1;
+}
+
+.wms-tt-panel-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.wms-tt-panel-item:hover {
+  background: #f2f7ff;
+}
+
+.wms-tt-panel-item input {
+  margin: 0;
+  cursor: pointer;
+}
+
+.wms-tt-panel-foot {
+  display: flex;
+  gap: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid #eef2f7;
+}
+
+.wms-tt-panel-foot .wms-tt-btn {
+  flex: 1;
+  height: 26px;
+  border: 1px solid #d5dde8;
+  border-radius: 4px;
+  background: #fff;
+  color: #334155;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.wms-tt-panel-foot .wms-tt-btn:hover {
+  border-color: #409eff;
+  color: #409eff;
+}
+
+/* 小屏适配 */
+@media (max-width: 1280px) {
+  .wms-tt-bar {
+    gap: 6px;
+    padding: 6px 8px;
+  }
+  .wms-tt-bar .wms-tt-input {
+    width: 130px;
+  }
+}
