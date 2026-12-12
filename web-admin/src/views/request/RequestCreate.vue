@@ -123,17 +123,20 @@
     <el-dialog v-model="showMaterialDialog" title="搜索物料" width="750px" destroy-on-close>
       <el-form :inline="true">
         <el-form-item label="关键词">
-          <el-input v-model="searchKeyword" placeholder="物料编码 / 名称" clearable @keyup.enter="handleSearchMaterial" style="width: 200px" />
+          <el-input v-model="searchKeyword" placeholder="自动识别编码/名称" clearable @keyup.enter="handleSearchMaterial" style="width: 200px" />
+        </el-form-item>
+        <el-form-item label="规格型号">
+          <el-input v-model="specFilter" placeholder="筛选规格" clearable style="width: 140px" />
         </el-form-item>
         <el-form-item>
           <el-button type="primary" @click="handleSearchMaterial" :disabled="aiLoading">
             <el-icon style="vertical-align: middle; margin-right: 4px;"><Search /></el-icon>搜索
           </el-button>
-          <el-button type="warning" @click="handleAISearch" :loading="aiLoading" :disabled="!searchKeyword.trim()">
-            AI搜索
+          <el-button type="warning" @click="handleAISearch" :loading="aiLoading">
+            AI别名找货
           </el-button>
-          <el-button type="warning" @click="openCameraDialog" :loading="aiLoading">
-            <el-icon style="vertical-align: middle; margin-right: 4px;"><Camera /></el-icon>AI拍照识物
+          <el-button type="warning" @click="openCameraDialog">
+            <el-icon style="vertical-align: middle; margin-right: 4px;"><Camera /></el-icon>AI识图找货
           </el-button>
           <input ref="fileInputRef" type="file" accept="image/*" style="display:none" @change="handleFileSelected" />
         </el-form-item>
@@ -145,7 +148,7 @@
         AI识别结果：<strong>{{ identifiedName }}</strong>
       </div>
       <el-alert v-if="!searchLoading && searched && searchResult.length > 0" :title="`共 ${searchResult.length} 条库存记录`" type="info" show-icon :closable="false" style="margin-bottom: 8px;" />
-      <el-table :data="searchResult" v-loading="searchLoading" border stripe highlight-current-row @row-click="handleSelectMaterial" @row-dblclick="handleSelectMaterial">
+      <el-table :data="filteredResult" v-loading="searchLoading" border stripe highlight-current-row @row-click="handleSelectMaterial" @row-dblclick="handleSelectMaterial">
         <el-table-column prop="material_code" label="物料编码" width="120" />
         <el-table-column prop="material_name" label="物料名称" min-width="150" />
         <el-table-column prop="specification" label="规格型号" width="120" />
@@ -165,7 +168,7 @@
     </el-dialog>
 
     <!-- 拍照识别对话框 -->
-    <el-dialog v-model="showCameraDialog" title="AI拍照识物" width="550px" destroy-on-close @closed="closeCamera">
+    <el-dialog v-model="showCameraDialog" title="AI识图找货" width="550px" destroy-on-close @closed="closeCamera">
       <div v-if="!capturedImage" style="text-align: center;">
         <div ref="cameraPreviewRef" class="camera-preview" style="background:#000; border-radius:8px; overflow:hidden; height:350px; display:flex; align-items:center; justify-content:center;">
           <span v-if="cameraStarting" style="color:#fff;">正在启动摄像头...</span>
@@ -173,7 +176,7 @@
         </div>
         <div style="margin-top:12px;">
           <el-button type="warning" @click="capturePhoto" :disabled="!cameraReady || cameraStarting" :loading="cameraStarting">
-            <el-icon style="margin-right:4px;"><Camera /></el-icon>AI拍照识物
+            <el-icon style="margin-right:4px;"><Camera /></el-icon>AI识图找货
           </el-button>
           <el-button @click="handleUploadClick" :loading="aiLoading">
             <el-icon style="margin-right:4px;"><UploadFilled /></el-icon>上传照片
@@ -182,6 +185,10 @@
       </div>
       <div v-else style="text-align:center;">
         <img :src="capturedImage" style="max-width:100%; max-height:180px; border-radius:8px; object-fit:contain;" />
+        <div v-if="recognizing" style="margin-top:12px;">
+          <el-icon class="is-loading" style="font-size:20px; color:#4f7eff;"><Loading /></el-icon>
+          <span style="font-size:13px; color:#909399; margin-left:6px;">AI找货中...</span>
+        </div>
         <div v-if="suggestKeywords.length > 0" style="margin-top:12px;">
           <div style="font-size:13px; color:#909399; margin-bottom:6px;">识别关键词：</div>
           <el-tag
@@ -204,8 +211,8 @@
 <script>
 import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { Search, Camera, QuestionFilled } from '@element-plus/icons-vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { Search, Camera, QuestionFilled, Loading } from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox, ElNotification } from 'element-plus'
 import { requestAPI, materialAPI, inventoryAPI, userAPI } from '@/api/services'
 import safeStorage from '@/utils/safeStorage'
 import { useStore } from '@/stores'
@@ -213,7 +220,7 @@ import { ROLES } from '@/config/permissions'
 
 export default {
   name: 'RequestCreate',
-  components: { Search, Camera, QuestionFilled },
+  components: { Search, Camera, QuestionFilled, Loading },
   setup() {
     const router = useRouter()
     const route = useRoute()
@@ -234,9 +241,17 @@ export default {
     // 物料搜索对话框
     const showMaterialDialog = ref(false)
     const searchKeyword = ref('')
+    const specFilter = ref('')
     const searchResult = ref([])
     const searchLoading = ref(false)
     const searched = ref(false)
+
+    // 规格型号筛选
+    const filteredResult = computed(() => {
+      if (!specFilter.value.trim()) return searchResult.value
+      const kw = specFilter.value.trim()
+      return searchResult.value.filter(m => (m.specification || '').includes(kw))
+    })
     const aiLoading = ref(false)
     const aiExpandedTerms = ref([])
     const identifiedName = ref('')
@@ -347,7 +362,10 @@ export default {
 
     const handleAISearch = async () => {
       const keyword = searchKeyword.value.trim()
-      if (!keyword) return
+      if (!keyword) {
+        ElMessage.warning('请先输入物料名称关键词')
+        return
+      }
       aiLoading.value = true
       searched.value = true
       aiExpandedTerms.value = []
@@ -357,10 +375,13 @@ export default {
         const data = res.data || {}
         searchResult.value = (data.list || []).map(m => ({ ...m, _aiMatched: true }))
         aiExpandedTerms.value = data.ai_expanded || []
+        if (data.ai_warning) {
+          showAIError('AI语义拓展失败', data.ai_warning)
+        }
       } catch (error) {
         console.error(error)
         const msg = error.response?.data?.detail || error.response?.data?.message || 'AI搜索失败'
-        ElMessage.error(msg)
+        showAIError('AI搜索失败', msg)
         searchResult.value = []
       } finally {
         aiLoading.value = false
@@ -370,11 +391,12 @@ export default {
     // ========== 拍照识别 ==========
 
     const handleUploadClick = () => {
-      if (showCameraDialog.value) {
+      // 保持对话框打开，直接触发文件选择
+      showCameraDialog.value = true
+      if (cameraStream) {
         closeCamera()
-        showCameraDialog.value = false
       }
-      fileInputRef.value?.click()
+      setTimeout(() => fileInputRef.value?.click(), 150)
     }
 
     const openCameraDialog = async () => {
@@ -417,14 +439,54 @@ export default {
       }
     }
 
+    const recognizing = ref(false)
+
+    // AI 错误提示：URL 转可点击链接，长时长不闪退
+    const showAIError = (title, rawMsg) => {
+      const linkify = (text) => {
+        return (text || '').replace(/(https?:\/\/[^\s一-鿿]+)/g, '<a href="$1" target="_blank" style="color:#409eff;text-decoration:underline;">$1</a>')
+      }
+      ElNotification({
+        title,
+        message: linkify(rawMsg),
+        type: 'error',
+        duration: 20000,
+        dangerouslyUseHTMLString: true,
+      })
+    }
+
     const fetchSuggestKeywords = async () => {
       suggestKeywords.value = []
+      recognizing.value = true
       try {
         const res = await materialAPI.imageFeatures(capturedImage.value)
-        suggestKeywords.value = (res.data || {}).keywords || []
+        const data = res.data || {}
+        const list = data.list || []
+        const kws = data.keywords || []
+
+        if (list.length > 0) {
+          // 有匹配物料：直接填充第一个
+          const m = list[0]
+          form.material_id = m.id || m.material_id
+          selectedMaterial.value = { id: m.id || m.material_id, code: m.code || m.material_code, name: m.name || m.material_name, specification: m.specification, unit: m.unit || m.material_unit }
+          form.specification = m.specification || ''
+          form.unit = m.unit || m.material_unit || ''
+          loadStock(form.material_id)
+          showCameraDialog.value = false
+          closeCamera()
+          ElMessage.success(`已识别并填入：${m.name || m.material_name}`)
+        } else {
+          // 没有匹配：清空，提示
+          ElMessage.info('AI未找到匹配物料，请手动搜索')
+        }
+        suggestKeywords.value = kws
       } catch (e) {
         console.error('图片识别失败', e)
+        const msg = e.response?.data?.message || e.response?.data?.detail || e.message || '图片识别失败'
+        showAIError('AI找货失败', msg)
         suggestKeywords.value = []
+      } finally {
+        recognizing.value = false
       }
     }
 
@@ -729,13 +791,13 @@ export default {
       formRef, materialInputRef, fileInputRef, isEdit, form, stockList, materialDisplay,
       isSuperAdmin, currentUser,
       pageTitle, showSave, showSubmit, isReadonly, getStatusType, getStatusName, getRoleName,
-      showMaterialDialog, searchKeyword, searchResult, searchLoading, searched,
+      showMaterialDialog, searchKeyword, specFilter, searchResult, filteredResult, searchLoading, searched,
       aiLoading, aiExpandedTerms, identifiedName, usersList, usersLoading,
       handleSearchMaterial, handleAISearch, handleFileSelected,
       handleSelectMaterial, handleClearMaterial, handleOpenMaterialDialog,
       // 拍照识别
       showCameraDialog, cameraPreviewRef, cameraReady, cameraStarting, cameraError,
-      capturedImage, cameraKeyword, suggestKeywords,
+      capturedImage, cameraKeyword, suggestKeywords, recognizing,
       openCameraDialog, capturePhoto, retakePhoto, pickKeyword, closeCamera, handleUploadClick,
       handleApplicantChange, handleApplicantBlur,
       handleBack, handleSave, handleSubmit,

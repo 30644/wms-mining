@@ -11,8 +11,13 @@ from datetime import datetime
 from app.database import get_db, beijing_now
 from app.models import Warehouse, Shelf, Location
 from app.schemas.common import APIResponse, PaginationParams
-from app.utils.auth import get_current_user
+from app.utils.auth import get_current_user, require_roles_strict
 from collections import defaultdict
+
+# 库房/库位属于基础主数据，仅库房管理与超管可维护
+_WAREHOUSE_MAINTAINERS = require_roles_strict(
+    "super_admin", "warehouse_manager", "warehouse_operator"
+)
 
 
 class CreateWarehouseRequest(BaseModel):
@@ -78,7 +83,7 @@ async def get_warehouses(
 async def create_warehouse(
     req: CreateWarehouseRequest,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(_WAREHOUSE_MAINTAINERS)
 ):
     """创建新库房"""
     try:
@@ -106,7 +111,7 @@ async def update_warehouse(
     warehouse_id: int,
     req: UpdateWarehouseRequest,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(_WAREHOUSE_MAINTAINERS)
 ):
     """更新库房信息"""
     try:
@@ -137,7 +142,7 @@ async def update_warehouse(
 async def delete_warehouse(
     warehouse_id: int,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(_WAREHOUSE_MAINTAINERS)
 ):
     """删除库房（若有货架则禁止删除）"""
     try:
@@ -435,7 +440,7 @@ class UpdateLocationRequest(BaseModel):
 async def create_location(
     req: CreateLocationRequest,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(_WAREHOUSE_MAINTAINERS)
 ):
     """创建新库位"""
     try:
@@ -473,7 +478,7 @@ async def update_location(
     location_id: int,
     req: UpdateLocationRequest,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(_WAREHOUSE_MAINTAINERS)
 ):
     """更新库位信息"""
     try:
@@ -505,7 +510,7 @@ async def update_location(
 async def delete_location(
     location_id: int,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(_WAREHOUSE_MAINTAINERS)
 ):
     """删除库位（有库存时禁止删除）"""
     try:
@@ -823,7 +828,7 @@ async def get_material_distribution(
 async def reorganize_by_category(
     warehouse_id: Optional[int] = Query(None, description="指定仓库（不传则整理所有仓库）"),
     db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(_WAREHOUSE_MAINTAINERS)
 ):
     """
     将所有库存按物料分类重新整理到同一货架的相邻库位：

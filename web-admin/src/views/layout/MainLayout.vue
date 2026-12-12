@@ -1,7 +1,10 @@
 <template>
-  <el-container class="main-layout">
+  <el-container class="main-layout" :class="{ 'mobile-menu-open': mobileMenuOpen }">
+    <!-- 移动端遮罩 -->
+    <div v-if="mobileMenuOpen" class="mobile-overlay" @click="closeMobileMenu"></div>
+
     <!-- 侧边栏 -->
-    <el-aside :width="isCollapse ? '64px' : '220px'" class="sidebar">
+    <el-aside :width="sidebarWidth" class="sidebar" :class="{ 'mobile-show': mobileMenuOpen }">
       <div class="logo">
         <div class="logo-icon">
           <svg viewBox="0 0 48 48" width="32" height="32" fill="none">
@@ -11,7 +14,7 @@
           </svg>
         </div>
         <transition name="fade-text">
-          <span v-if="!isCollapse" class="title">WMS 仓储管理</span>
+          <span v-if="!isCollapse" class="title">矿山智能仓储</span>
         </transition>
       </div>
 
@@ -24,6 +27,7 @@
         background-color="transparent"
         text-color="#94a3b8"
         active-text-color="#fff"
+        @select="closeMobileMenu"
       >
         <template v-for="menu in filteredMenus">
           <el-sub-menu v-if="menu.children?.length" :key="menu.path" :index="menu.path">
@@ -50,11 +54,24 @@
       <!-- 顶部导航 -->
       <el-header class="header">
         <div class="header-left">
-          <el-icon class="collapse-btn" @click="isCollapse = !isCollapse">
+          <!-- 移动端：汉堡菜单按钮 -->
+          <span class="mobile-hamburger" @click="toggleMobileMenu">
+            <svg v-if="!mobileMenuOpen" width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <rect x="3" y="5" width="18" height="2.2" rx="1.1" fill="#4f7eff"/>
+              <rect x="3" y="11" width="18" height="2.2" rx="1.1" fill="#4f7eff"/>
+              <rect x="3" y="17" width="18" height="2.2" rx="1.1" fill="#4f7eff"/>
+            </svg>
+            <svg v-else width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <line x1="6" y1="6" x2="18" y2="18" stroke="#4f7eff" stroke-width="2.2" stroke-linecap="round"/>
+              <line x1="18" y1="6" x2="6" y2="18" stroke="#4f7eff" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <!-- 桌面端：折叠按钮 -->
+          <el-icon class="collapse-btn desktop-collapse" @click="isCollapse = !isCollapse">
             <Fold v-if="!isCollapse" />
             <Expand v-else />
           </el-icon>
-          <el-breadcrumb separator="/">
+          <el-breadcrumb separator="/" class="breadcrumb-hide-mobile">
             <el-breadcrumb-item to="/">首页</el-breadcrumb-item>
             <el-breadcrumb-item v-if="currentRoute.meta.title">
               {{ currentRoute.meta.title }}
@@ -106,6 +123,7 @@ import {
   Box, OfficeBuilding, Goods, Bottom, Top, ShoppingCart,
   Document, Switch, Delete, RefreshLeft, DataAnalysis,
   Connection, HomeFilled, EditPen, CircleCheck, Bell, Tools,
+  Menu, Close,
 } from "@element-plus/icons-vue";
 import { filterMenusByRole, MENU_CONFIG } from "@/config/permissions";
 import { notificationAPI } from "@/api/services";
@@ -117,14 +135,31 @@ export default {
     Box, OfficeBuilding, Goods, Bottom, Top, ShoppingCart,
     Document, Switch, Delete, RefreshLeft, DataAnalysis,
     Connection, HomeFilled, EditPen, CircleCheck, Bell, Tools,
+    Menu, Close,
   },
   setup() {
     const store = useStore();
     const router = useRouter();
     const route = useRoute();
     const isCollapse = ref(false);
+    const mobileMenuOpen = ref(false);
+    const isMobile = ref(window.innerWidth <= 768);
     const unreadCount = ref(0);
     let pollTimer = null;
+
+    const sidebarWidth = computed(() => {
+      if (isMobile.value) return mobileMenuOpen.value ? '220px' : '0px';
+      return isCollapse.value ? '64px' : '220px';
+    });
+
+    const toggleMobileMenu = () => { mobileMenuOpen.value = !mobileMenuOpen.value; };
+    const closeMobileMenu = () => { if (isMobile.value) mobileMenuOpen.value = false; };
+
+    const onResize = () => {
+      isMobile.value = window.innerWidth <= 768;
+      if (!isMobile.value) mobileMenuOpen.value = false;
+    };
+    window.addEventListener('resize', onResize);
 
     const fetchUnreadCount = async () => {
       try {
@@ -154,9 +189,9 @@ export default {
     });
 
     return {
-      isCollapse, unreadCount, userName, userRole,
+      isCollapse, mobileMenuOpen, sidebarWidth, unreadCount, userName, userRole,
       filteredMenus, currentRoute, activeMenu,
-      handleCommand,
+      handleCommand, toggleMobileMenu, closeMobileMenu,
     };
   },
 };
@@ -381,4 +416,64 @@ export default {
 .fade-text-leave-active { transition: all 0.15s ease; }
 .fade-text-enter-from { opacity: 0; transform: translateX(-8px); }
 .fade-text-leave-to { opacity: 0; }
+
+/* ===== Mobile ===== */
+/* 移动端遮罩 */
+.mobile-overlay {
+  display: none;
+}
+
+/* 桌面端：隐藏汉堡按钮 */
+.mobile-hamburger { display: none; cursor: pointer; padding: 5px; border-radius: 8px; transition: background 0.15s; }
+.mobile-hamburger:hover { background: #eff6ff; }
+
+@media (max-width: 768px) {
+  /* 汉堡按钮显示 */
+  .mobile-hamburger { display: flex !important; align-items: center; }
+  .desktop-collapse { display: none !important; }
+  .breadcrumb-hide-mobile .el-breadcrumb__item:first-child { display: none !important; }
+  .el-breadcrumb__separator:first-of-type { display: none !important; }
+
+  /* 侧边栏：隐藏在左侧 */
+  .sidebar {
+    position: fixed !important;
+    left: -240px; top: 0; bottom: 0;
+    z-index: 200;
+    width: 220px !important;
+    transition: left 0.3s ease !important;
+    box-shadow: none;
+  }
+  .sidebar.mobile-show { left: 0; box-shadow: 4px 0 30px rgba(0,0,0,0.4); }
+
+  /* 遮罩 */
+  .mobile-overlay {
+    display: block;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.4);
+    z-index: 150;
+    animation: fadeIn 0.2s ease;
+  }
+
+  /* 顶栏 */
+  .header { padding: 0 14px !important; height: 48px !important; position: relative; z-index: 10; }
+  .header-left { gap: 10px !important; }
+  .username { display: none !important; }
+  .user-info { padding: 2px 6px !important; }
+  .bell-icon { font-size: 17px !important; }
+
+  /* 面包屑 */
+  .el-breadcrumb { font-size: 12px !important; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* 内容区 */
+  .main-content { padding: 12px !important; }
+
+  /* logo */
+  .logo { padding: 0 16px !important; height: 48px !important; }
+  .logo .title { font-size: 14px !important; }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 </style>

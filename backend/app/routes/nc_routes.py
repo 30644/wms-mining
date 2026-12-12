@@ -6,13 +6,16 @@ from sqlalchemy import func as sqlfunc
 from app.database import get_db
 from app.models import NcSyncRecord
 from app.schemas.common import APIResponse
-from app.utils.auth import get_current_user
+from app.utils.auth import get_current_user, require_roles_strict
 from app.utils.business_tools import PermissionService
 from app.services.nc_config_service import NcConfigService
 from app.services.nc_sync_service import NcSyncService
 from app.utils.logger import logger
 
 router = APIRouter(prefix="/api/nc", tags=["NC数据同步"])
+
+# 手动触发全量同步会与外部系统交互，限制为管理岗
+_NC_OPERATORS = require_roles_strict("super_admin", "warehouse_manager", "finance")
 
 
 @router.get("/config", summary="获取NC配置")
@@ -100,7 +103,7 @@ async def get_sync_log(
 @router.post("/sync", summary="触发NC全业务同步")
 async def trigger_sync(
     db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user),
+    current_user: dict = Depends(_NC_OPERATORS),
 ):
     """触发NC全业务同步（重试失败的同步记录）"""
     try:

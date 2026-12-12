@@ -265,6 +265,42 @@ def require_role(*roles: str):
     return role_checker
 
 
+def require_roles_strict(*roles: str):
+    """
+    严格角色校验依赖（不做角色集合的双向别名扩散）
+
+    与 require_role 的区别：
+    - require_role 会把允许角色映射成别名，例如允许 warehouse_operator 时
+      employee 也能通过（因为 ROLE_ALIASES 里两者互为别名），权限被放大。
+    - 本函数只做单向归一：数据库里的历史别名角色（如 approver）可按标准名放行，
+      但不会把 employee 当成 warehouse_operator 放行。
+
+    使用示例：
+        current_user: User = Depends(require_roles_strict("super_admin", "warehouse_manager"))
+    """
+    allowed_roles = set(roles)
+    alias_exceptions = {"employee"}  # 普通员工不参与别名放行
+
+    async def role_checker(current_user=Depends(get_current_user)):
+        user_role = current_user.role
+        candidate = user_role
+        if user_role not in alias_exceptions:
+            candidate = resolve_role_alias(user_role)
+
+        if user_role == "super_admin" or user_role in allowed_roles or candidate in allowed_roles:
+            return current_user
+
+        logger.warning(
+            f"用户{current_user.username}(角色:{user_role})尝试访问需要角色{sorted(allowed_roles)}的接口"
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="权限不足，当前账号无权执行该操作",
+        )
+
+    return role_checker
+
+
 def require_permission(permission: str):
     """
     权限装饰器工厂

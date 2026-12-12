@@ -1,4 +1,4 @@
-"""
+﻿"""
 领料申请和审批流程接口
 """
 from typing import List, Optional
@@ -51,7 +51,7 @@ async def create_material_request(
             raise HTTPException(status_code=400, detail=f"申请数量超过单次最大限额({material.max_per_request})")
         
         # 生成申请单号
-        request_no = f"MR{datetime.datetime.now().strftime('%Y%m%d%H%M%S')}"
+        request_no = f"MR{beijing_now().strftime('%Y%m%d%H%M%S')}"
         
         # 创建领料申请（草稿状态）
         material_request = Request(
@@ -110,7 +110,7 @@ async def create_and_submit_material_request(
         if material.max_per_request and request.quantity > material.max_per_request:
             raise HTTPException(status_code=400, detail=f"申请数量超过单次最大限额({material.max_per_request})")
 
-        request_no = f"MR{datetime.datetime.now().strftime('%Y%m%d%H%M%S')}"
+        request_no = f"MR{beijing_now().strftime('%Y%m%d%H%M%S')}"
 
         # 检查部门是否有班长，决定审批流向
         if current_user.role == "employee":
@@ -174,13 +174,27 @@ async def submit_material_request(
         if not material_request:
             raise HTTPException(status_code=404, detail="领料申请不存在")
 
-        if material_request.status != "draft":
-            raise HTTPException(status_code=400, detail="只有草稿状态的申请才能提交审批")
+        # 只有本人可提交自己的申请（超管/库管可代提交）
+        if material_request.requester_id != current_user.id and current_user.role not in ("super_admin", "warehouse_manager"):
+            raise HTTPException(status_code=403, detail="只能提交本人的领料申请")
 
-        # 检查部门是否有班长，决定审批流向
-        if current_user.role == "employee":
+        # 驳回后允许重新提交，否则申请被驳回即永久死单
+        if material_request.status not in ("draft", "leader_rejected"):
+            raise HTTPException(status_code=400, detail="只有草稿或已驳回的申请才能提交审批")
+
+        # 审批流向按"申请人"的部门和角色判断，而不是当前操作人
+        requester = db.query(User).filter(User.id == material_request.requester_id).first()
+        if not requester:
+            raise HTTPException(status_code=404, detail="申请人不存在")
+
+        # 驳回重提时清空上一轮审批痕迹
+        material_request.leader_reviewer_id = None
+        material_request.leader_reviewed_at = None
+        material_request.leader_comment = None
+
+        if requester.role == "employee":
             team_leader_count = db.query(User).filter(
-                User.department == current_user.department,
+                User.department == requester.department,
                 User.role == "team_leader",
                 User.is_active == True
             ).count()
@@ -245,7 +259,7 @@ async def team_leader_approve_request(
 
         # 更新审批信息
         material_request.leader_reviewer_id = current_user.id
-        material_request.leader_reviewed_at = datetime.beijing_now()
+        material_request.leader_reviewed_at = beijing_now()
         material_request.leader_comment = request.comment
 
         if action == "approve":
@@ -298,18 +312,23 @@ async def leader_approve_request(
         if not material_request:
             raise HTTPException(status_code=404, detail="领料申请不存在")
         
-        # 部门隔离校验：只能审批本部门的申请
-        if current_user.role != "super_admin":
+        # 部门隔离校验：部门领导只能审批本部门；库管（仓储管理部门）可审批所有部门
+        is_warehouse_manager = PermissionService.check_role(current_user.id, "warehouse_manager", db)
+        if current_user.role != "super_admin" and not is_warehouse_manager:
             requester = db.query(User).filter(User.id == material_request.requester_id).first()
             if requester and requester.department != current_user.department:
                 raise HTTPException(status_code=403, detail="只能审批本部门的申请")
-        
+
+        # 兼容历史数据中的旧状态名 pending_leader_review
+        if material_request.status == "pending_leader_review":
+            material_request.status = "pending_dept_leader"
+
         if material_request.status != "pending_dept_leader":
             raise HTTPException(status_code=400, detail="领料申请状态不允许领导审批")
         
         # 更新审批信息
         material_request.leader_reviewer_id = current_user.id
-        material_request.leader_reviewed_at = datetime.beijing_now()
+        material_request.leader_reviewed_at = beijing_now()
         material_request.leader_comment = request.comment
         
         if action == "approve":
@@ -364,6 +383,8 @@ async def warehouse_outbound(
         
         if material_request.status != "pending_warehouse_outbound":
             raise HTTPException(status_code=400, detail="领料申请状态不允许出库")
+
+        material = db.query(Material).filter(Material.id == material_request.material_id).first()
         
         # 检查库位是否存在
         location = db.query(Location).filter(
@@ -372,15 +393,15 @@ async def warehouse_outbound(
         if not location:
             raise HTTPException(status_code=404, detail="库位不存在或已禁用")
         
-        # 检查库存是否充足
+        # 检查库存是否充足（加行锁，避免并发超发）
         inventory = db.query(Inventory).filter(
             and_(Inventory.material_id == material_request.material_id, Inventory.location_id == request.location_id)
-        ).first()
+        ).with_for_update().first()
         if not inventory or inventory.quantity < material_request.quantity:
             raise HTTPException(status_code=400, detail="指定库位库存不足")
         
         # 生成出库单号
-        outbound_no = f"OUT{datetime.datetime.now().strftime('%Y%m%d%H%M%S')}"
+        outbound_no = f"OUT{beijing_now().strftime('%Y%m%d%H%M%S')}"
         
         # 创建出库单
         outbound_order = OutboundOrder(
@@ -390,19 +411,51 @@ async def warehouse_outbound(
             location_id=request.location_id,
             quantity=material_request.quantity,
             warehouse_manager_id=current_user.id,
-            comment=request.comment,
+            reason=request.comment,
             status="completed"
         )
         
         # 更新库存
+        before_qty = float(inventory.quantity)
         inventory.quantity -= material_request.quantity
+        after_qty = float(inventory.quantity)
         
         # 更新申请状态
         material_request.status = "completed"
         material_request.warehouse_manager_id = current_user.id
-        material_request.outbound_at = datetime.beijing_now()
+        material_request.outbound_at = beijing_now()
         
         db.add(outbound_order)
+        db.flush()
+
+        # 补出库明细（报表/出库单详情按明细统计，缺明细会漏账）
+        from app.models import OutboundOrderItem
+        db.add(OutboundOrderItem(
+            order_id=outbound_order.id,
+            material_id=material_request.material_id,
+            location_id=request.location_id,
+            quantity=material_request.quantity
+        ))
+
+        # 写库存流水，保证台账与库存一致
+        from app.services.inventory_ledger_service import InventoryLedgerService
+        InventoryLedgerService.create_ledger(
+            db=db,
+            material_id=material_request.material_id,
+            location_id=request.location_id,
+            warehouse_id=location.warehouse_id,
+            business_type='outbound',
+            business_id=outbound_order.id,
+            business_no=outbound_no,
+            change_quantity=-float(material_request.quantity),
+            before_quantity=before_qty,
+            after_quantity=after_qty,
+            unit=material.unit if material else '件',
+            operator_id=current_user.id,
+            operator_name=current_user.real_name,
+            remark=f'领料出库: {material_request.request_no}'
+        )
+
         db.commit()
         
         logger.info(f"库管 {current_user.username} 出库领料申请: {material_request.request_no}")
@@ -448,6 +501,17 @@ async def get_material_requests(
     """获取领料申请列表"""
     try:
         query = db.query(Request).join(Material).join(User, Request.requester)
+
+        # 数据可见范围：库房/财务/采购/超管可看全公司，其余角色仅本部门
+        _CROSS_DEPT_ROLES = {
+            "super_admin", "warehouse_manager", "warehouse_operator",
+            "finance", "procurement_officer", "procurement",
+        }
+        if current_user.role not in _CROSS_DEPT_ROLES:
+            if not current_user.department:
+                query = query.filter(Request.requester_id == current_user.id)
+            else:
+                query = query.filter(User.department == current_user.department)
 
         if status:
             query = query.filter(Request.status == status)

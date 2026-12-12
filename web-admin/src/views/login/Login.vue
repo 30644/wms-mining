@@ -15,8 +15,8 @@
             <path d="M24 6L6 18h36L24 6z" fill="#60a5fa" opacity="0.3"/>
           </svg>
         </div>
-        <h1 class="title">大红柳滩矿区</h1>
-        <p class="subtitle">智能仓储管理系统</p>
+        <h1 class="title">矿山智能仓储系统</h1>
+        <p class="subtitle">WMS 仓储管理平台</p>
       </div>
       <el-form ref="loginFormRef" :model="loginForm" :rules="rules" class="login-form">
         <el-form-item prop="username">
@@ -45,6 +45,9 @@
             </template>
           </el-input>
         </el-form-item>
+        <el-form-item style="margin-bottom: 8px;">
+          <el-checkbox v-model="rememberPwd" label="记住密码" size="small" style="color: #64748b;" />
+        </el-form-item>
         <el-form-item>
           <el-button type="primary" size="large" :loading="loading" class="login-button" @click="handleLogin">
             <span v-if="!loading">登 录</span>
@@ -53,14 +56,14 @@
         </el-form-item>
       </el-form>
       <div class="login-footer">
-        <p>© 2024 大红柳滩矿区智能仓储管理系统</p>
+        <p>© 2026 矿山智能仓储系统</p>
       </div>
     </div>
   </div>
 </template>
 
 <script>
-import { ref, reactive } from "vue";
+import { ref, reactive, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { useStore } from "@/stores";
 import { ElMessage } from "element-plus";
@@ -75,8 +78,22 @@ export default {
     const store = useStore();
     const loginFormRef = ref(null);
     const loading = ref(false);
+    const rememberPwd = ref(false);
 
     const loginForm = reactive({ username: "", password: "" });
+
+    // 记住密码：从 localStorage 读取
+    onMounted(() => {
+      const saved = localStorage.getItem('wms_remember');
+      if (saved) {
+        try {
+          const { u, p } = JSON.parse(saved);
+          loginForm.username = u || '';
+          loginForm.password = p || '';
+          rememberPwd.value = true;
+        } catch (e) {}
+      }
+    });
 
     const rules = {
       username: [{ required: true, message: "请输入用户名", trigger: "blur" }],
@@ -96,6 +113,12 @@ export default {
           const data = res.data;
           store.setToken(data.access_token);
           store.setUser({ id: data.user_id, username: data.username, real_name: data.real_name, role: data.role });
+          // 记住密码
+          if (rememberPwd.value) {
+            localStorage.setItem('wms_remember', JSON.stringify({ u: loginForm.username, p: loginForm.password }));
+          } else {
+            localStorage.removeItem('wms_remember');
+          }
           ElMessage.success("登录成功");
           router.push("/dashboard");
         } catch (error) {
@@ -107,7 +130,7 @@ export default {
       });
     };
 
-    return { loginFormRef, loginForm, rules, loading, handleLogin };
+    return { loginFormRef, loginForm, rules, loading, rememberPwd, handleLogin };
   },
 };
 </script>

@@ -26,6 +26,8 @@ from app.routes.log_routes import router as log_router
 from app.routes.backup_routes import router as backup_router
 from app.routes.nc_config_routes import router as nc_config_router
 from app.routes.system_config_routes import router as system_config_router
+from app.routes.equipment_routes import router as equipment_router
+from app.routes.qrcode_routes import router as qrcode_router
 from app.database import engine, Base
 from app.config import CORS_ORIGINS, CORS_ALLOW_CREDENTIALS
 from app.exception_handlers import (
@@ -40,12 +42,12 @@ from app.utils.logger import logger, setup_logger
 # 初始化日志
 setup_logger()
 logger.info("=" * 60)
-logger.info("应用启动中 | 大红柳滩矿区智能仓储管理系统")
+logger.info("应用启动中 | 矿山智能仓储系统")
 logger.info("=" * 60)
 
 # 先创建应用和注册路由
 app = FastAPI(
-    title="大红柳滩矿区智能仓储管理系统",
+    title="矿山智能仓储系统",
     description="专用的智能仓储管理系统，集成物料管理、库存管理、领料申请等功能",
     version="1.0.0"
 )
@@ -102,8 +104,10 @@ app.include_router(log_router, tags=["系统日志"])
 app.include_router(backup_router, prefix="/api/backup", tags=["数据备份"])
 app.include_router(nc_config_router, tags=["NC配置"])
 app.include_router(system_config_router, tags=["系统配置"])
+app.include_router(equipment_router, prefix="/api/equipment", tags=["设备台账"])
+app.include_router(qrcode_router, prefix="/api/utils", tags=["二维码工具"])
 
-logger.info(f"已注册路由: auth, users, warehouse, material, inventory, inbound, inbound_business, outbound_business, requests, inventory_check, inventory_alert, inventory_ledger, transfer, scrap, return, supplier, department, approval, nc, purchase, report, log")
+logger.info(f"已注册路由: auth, users, warehouse, material, inventory, inbound, inbound_business, outbound_business, requests, inventory_check, inventory_alert, inventory_ledger, transfer, scrap, return, supplier, department, approval, nc, purchase, report, log, equipment, qrcode")
 
 # 创建数据库表（在所有模型都导入后）
 try:
@@ -152,6 +156,12 @@ try:
             conn.execute(sa_text("ALTER TABLE locations ADD COLUMN capacity_unit VARCHAR(10) DEFAULT 'm³'"))
             logger.info("数据库迁移: locations 新增列 capacity_unit")
 
+        # 检查 outbound_orders 表是否有 needs_post_approval 列（紧急领料事后审批）
+        ob_columns = [row[1] for row in conn.execute(sa_text("PRAGMA table_info('outbound_orders')")).fetchall()]
+        if 'needs_post_approval' not in ob_columns:
+            conn.execute(sa_text("ALTER TABLE outbound_orders ADD COLUMN needs_post_approval BOOLEAN DEFAULT 0"))
+            logger.info("数据库迁移: outbound_orders 新增列 needs_post_approval")
+
         conn.commit()
     logger.info("数据库迁移检查完成")
 except Exception as e:
@@ -164,7 +174,7 @@ async def read_root():
     应用根路由 - 健康检查
     """
     return {
-        "message": "欢迎使用大红柳滩矿区智能仓储管理系统",
+        "message": "欢迎使用矿山智能仓储系统",
         "status": "运行中"
     }
 
@@ -204,4 +214,4 @@ if __name__ == "__main__":
     # 注意：Windows 下 reload=True 会导致 python -m app.main 启动后端口不监听
     # 请使用 python -m uvicorn app.main:app --host 0.0.0.0 --port 8765 启动
     # 或双击运行 start.bat
-    uvicorn.run(app, host="0.0.0.0", port=8766, reload=True)
+    uvicorn.run(app, host="0.0.0.0", port=8765, reload=True)

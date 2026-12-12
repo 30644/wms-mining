@@ -39,6 +39,15 @@
     <!-- Filters -->
     <div class="filter-bar">
       <div class="filter-left">
+        <el-input
+          v-model="keyword"
+          placeholder="搜索物料名称 / 编码 / 规格"
+          clearable
+          class="filter-input"
+          @input="onSearchInput"
+        >
+          <template #prefix><el-icon><Search /></el-icon></template>
+        </el-input>
         <el-select v-model="filterWarehouseId" placeholder="选择仓库" clearable @change="onFilterChange" class="filter-select">
           <el-option label="全部仓库" :value="null" />
           <el-option v-for="w in warehouseList" :key="w.id" :label="w.name" :value="w.id" />
@@ -47,8 +56,15 @@
           <el-option label="全部分类" :value="null" />
           <el-option v-for="c in categoryList" :key="c.id" :label="c.name" :value="c.id" />
         </el-select>
+        <el-select v-model="filterStatus" placeholder="库存状态" clearable @change="onFilterChange" class="filter-select filter-select-sm">
+          <el-option label="全部状态" :value="null" />
+          <el-option label="正常" value="ok" />
+          <el-option label="低库存" value="warn" />
+          <el-option label="预警" value="danger" />
+        </el-select>
       </div>
       <div class="filter-right">
+        <span class="filter-count">共 {{ filteredData.length }} 条</span>
         <el-button type="primary" size="small" @click="safetyStockVisible = true" style="margin-right: 8px">安全库存计算</el-button>
         <el-radio-group v-model="chartView" size="small">
           <el-radio-button value="category">按分类</el-radio-button>
@@ -80,7 +96,7 @@
     <div class="chart-card trend-card">
       <div class="chart-header">
         <span class="chart-title">库存趋势</span>
-        <span class="chart-subtitle">近30天库存变化模拟</span>
+        <span class="chart-subtitle">近30天库存总量走势</span>
       </div>
       <div ref="trendChartRef" class="chart-box trend-box"></div>
     </div>
@@ -91,38 +107,46 @@
         <span class="table-title">现存量详情</span>
         <el-button type="primary" size="small" @click="handleExport" :loading="exporting">导出 Excel</el-button>
       </div>
-      <el-table :data="inventoryTableData" v-loading="loading" border highlight-current-row style="width: 100%">
-        <el-table-column type="index" label="#" width="50" align="center" />
-        <el-table-column prop="warehouse_name" label="仓库" width="100" align="center" />
-        <el-table-column prop="location_code" label="库位" width="90" align="center" />
-        <el-table-column prop="material_code" label="编码" width="110" />
-        <el-table-column prop="material_name" label="物料名称" min-width="130" />
-        <el-table-column prop="category_name" label="分类" width="100" align="center" />
-        <el-table-column prop="material_spec" label="规格" width="100" />
-        <el-table-column prop="material_unit" label="单位" width="60" align="center" />
-        <el-table-column label="现存量" width="100" align="right">
+      <el-table
+        :data="pagedData"
+        v-loading="loading"
+        border
+        highlight-current-row
+        size="small"
+        class="inventory-table"
+        empty-text="没有符合条件的库存记录"
+      >
+        <el-table-column type="index" label="#" width="40" align="center" />
+        <el-table-column prop="warehouse_name" label="仓库" width="84" show-overflow-tooltip />
+        <el-table-column prop="location_code" label="库位" width="72" show-overflow-tooltip />
+        <el-table-column prop="material_code" label="编码" width="96" show-overflow-tooltip />
+        <el-table-column prop="material_name" label="物料名称" min-width="120" show-overflow-tooltip />
+        <el-table-column prop="category_name" label="分类" width="76" show-overflow-tooltip />
+        <el-table-column prop="material_spec" label="规格" width="88" show-overflow-tooltip />
+        <el-table-column prop="material_unit" label="单位" width="46" align="center" />
+        <el-table-column label="现存量" width="84" align="right">
           <template #default="{ row }">
             <span class="qty-cell">{{ formatQty(row.current_quantity) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="状态" width="90" align="center">
+        <el-table-column label="状态" width="72" align="center">
           <template #default="{ row }">
             <span :class="statusClass(row)">{{ statusLabel(row) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="80" fixed="right" align="center">
+        <el-table-column label="操作" width="62" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button type="primary" text @click="showDetail(row)">详情</el-button>
+            <el-button type="primary" text size="small" @click="showDetail(row)">详情</el-button>
           </template>
         </el-table-column>
       </el-table>
       <el-pagination
         v-model:current-page="pagination.page"
         v-model:page-size="pagination.pageSize"
-        :page-sizes="[10, 20, 50, 100]"
-        :total="pagination.total"
-        layout="total, sizes, prev, pager, next, jumper"
-        @size-change="onPageChange"
+        :page-sizes="[20, 50, 100]"
+        :total="filteredData.length"
+        layout="total, sizes, prev, pager, next"
+        @size-change="onSizeChange"
         @current-change="onPageChange"
         class="pagination"
       />
@@ -187,9 +211,11 @@ import * as echarts from 'echarts'
 import { inventoryAPI, warehouseAPI, materialAPI } from '@/api/services'
 import { inventoryAlertAPI } from '@/api/services'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { Search } from '@element-plus/icons-vue'
 
 export default {
   name: 'CurrentInventoryDashboard',
+  components: { Search },
   setup() {
     const loading = ref(false)
     const exporting = ref(false)
@@ -198,6 +224,8 @@ export default {
     const categoryList = ref([])
     const filterWarehouseId = ref(null)
     const filterCategoryId = ref(null)
+    const keyword = ref('')
+    const filterStatus = ref(null)
     const chartView = ref('category')
     const detailVisible = ref(false)
     const detailData = ref({})
@@ -264,31 +292,50 @@ export default {
       } catch (e) { console.error(e) }
     }
 
-    const inventoryTableData = computed(() => {
-      const page = pagination.page
-      const size = pagination.pageSize
-      const start = (page - 1) * size
-      return inventoryData.value.slice(start, start + size)
+    // 状态判定：有安全库存用安全库存，没有则用 10/50 经验阈值
+    const rowStatus = (row) => {
+      const q = Number(row.current_quantity) || 0
+      const safe = Number(row.safety_stock) || 0
+      if (safe > 0) {
+        if (q < safe) return 'danger'
+        if (q < safe * 1.5) return 'warn'
+        return 'ok'
+      }
+      if (q < 10) return 'danger'
+      if (q < 50) return 'warn'
+      return 'ok'
+    }
+
+    const filteredData = computed(() => {
+      const kw = keyword.value.trim().toLowerCase()
+      return inventoryData.value.filter((row) => {
+        if (filterStatus.value && rowStatus(row) !== filterStatus.value) return false
+        if (!kw) return true
+        return [row.material_name, row.material_code, row.material_spec, row.location_code, row.warehouse_name]
+          .some((v) => v && String(v).toLowerCase().includes(kw))
+      })
     })
+
+    const pagedData = computed(() => {
+      const start = (pagination.page - 1) * pagination.pageSize
+      return filteredData.value.slice(start, start + pagination.pageSize)
+    })
+
+    const onSearchInput = () => { pagination.page = 1 }
+    const onSizeChange = () => { pagination.page = 1 }
 
     // Methods
     const formatQty = (v) => {
-      if (typeof v !== 'number') return '0'
-      return v % 1 === 0 ? v.toFixed(0) : v.toFixed(2)
+      const n = Number(v)
+      if (!Number.isFinite(n)) return '0'
+      return n % 1 === 0 ? n.toFixed(0) : n.toFixed(2)
     }
 
-    const statusClass = (row) => {
-      const q = row.current_quantity || 0
-      if (q < 10) return 'status-tag danger'
-      if (q < 50) return 'status-tag warn'
-      return 'status-tag ok'
-    }
+    const statusClass = (row) => `status-tag ${rowStatus(row)}`
 
     const statusLabel = (row) => {
-      const q = row.current_quantity || 0
-      if (q < 10) return '预警'
-      if (q < 50) return '低库存'
-      return '正常'
+      const s = rowStatus(row)
+      return s === 'danger' ? '预警' : s === 'warn' ? '低库存' : '正常'
     }
 
     const loadWarehouses = async () => {
@@ -317,17 +364,33 @@ export default {
         pagination.total = inventoryData.value.length
 
         // Calculate total
-        const total = inventoryData.value.reduce((s, i) => s + (i.current_quantity || 0), 0)
+        const total = inventoryData.value.reduce((s, i) => s + (Number(i.current_quantity) || 0), 0)
         targetTotal.value = total
         animateNumber(total)
 
         await nextTick()
         updateCharts()
+        loadTrend()
       } catch (e) {
         console.error(e)
         ElMessage.error('加载库存数据失败')
       } finally {
         loading.value = false
+      }
+    }
+
+    // 真实库存总量走势（近30天，来自流水倒推）
+    const loadTrend = async () => {
+      try {
+        const params = { days: 30 }
+        if (filterWarehouseId.value) params.warehouse_id = filterWarehouseId.value
+        const res = await inventoryAPI.getDailyTrend(params)
+        trendPoints.value = res.data || []
+        updateTrendChart()
+      } catch (e) {
+        console.error('趋势数据加载失败', e)
+        trendPoints.value = []
+        updateTrendChart()
       }
     }
 
@@ -346,6 +409,9 @@ export default {
 
     const onFilterChange = () => loadData()
     const onPageChange = () => {} // computed handles it
+
+    // 趋势数据
+    const trendPoints = ref([])
 
     // Charts
     const initCharts = () => {
@@ -378,16 +444,27 @@ export default {
 
       pieChart.setOption({
         tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
+        legend: {
+          type: 'scroll', bottom: 0, left: 'center',
+          textStyle: { color: '#94a3b8', fontSize: 10 },
+          itemWidth: 10, itemHeight: 8, pageIconColor: '#60a5fa', pageTextStyle: { color: '#94a3b8' }
+        },
         series: [{
-          type: 'pie', radius: ['35%', '60%'],
-          center: ['50%', '50%'],
+          type: 'pie', radius: ['32%', '52%'],
+          center: ['50%', '45%'],
           data: names.map((n, i) => ({ name: n, value: values[i] })),
           itemStyle: { borderRadius: 4, borderColor: 'transparent' },
-          label: { color: '#c8d6e5', fontSize: 11 },
+          label: {
+            color: '#c8d6e5', fontSize: 10,
+            formatter: (p) => (p.name && p.name.length > 8 ? p.name.slice(0, 8) + '…' : p.name) + ' ' + p.percent + '%'
+          },
+          labelLine: { length: 6, length2: 6 },
+          avoidLabelOverlap: true,
+          minShowLabelAngle: 4,
           emphasis: { itemStyle: { shadowBlur: 20, shadowOffsetX: 0, shadowColor: 'rgba(0,0,0,0.5)' } }
         }],
         color: colors
-      })
+      }, true)
     }
 
     const updateBarChart = () => {
@@ -400,9 +477,15 @@ export default {
 
       barChart.setOption({
         tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-        grid: { left: '3%', right: '8%', bottom: '15%', top: '5%', containLabel: true },
-        xAxis: { type: 'value', axisLabel: { color: '#94a3b8' }, splitLine: { lineStyle: { color: 'rgba(148,163,184,0.1)' } } },
-        yAxis: { type: 'category', data: [...names].reverse(), axisLabel: { color: '#c8d6e5', fontSize: 10 } },
+        grid: { left: '3%', right: '10%', bottom: '6%', top: '4%', containLabel: true },
+        xAxis: { type: 'value', axisLabel: { color: '#94a3b8', fontSize: 10 }, splitLine: { lineStyle: { color: 'rgba(148,163,184,0.1)' } } },
+        yAxis: {
+          type: 'category', data: [...names].reverse(),
+          axisLabel: {
+            color: '#c8d6e5', fontSize: 10, width: 80, overflow: 'truncate',
+            formatter: (v) => (v && v.length > 7 ? v.slice(0, 7) + '…' : v)
+          }
+        },
         series: [{
           type: 'bar', data: [...values].reverse(),
           barWidth: '55%',
@@ -414,29 +497,41 @@ export default {
           },
           animationDuration: 800
         }]
-      })
+      }, true)
     }
 
     const updateTrendChart = () => {
       if (!trendChart) return
-      const days = 30
-      const now = new Date()
-      const categories = []
-      const data = []
-      for (let i = days - 1; i >= 0; i--) {
-        const d = new Date(now)
-        d.setDate(d.getDate() - i)
-        categories.push(`${d.getMonth() + 1}/${d.getDate()}`)
-        data.push(Math.max(0, targetTotal.value * (0.85 + Math.random() * 0.15)))
+      const points = trendPoints.value || []
+      if (!points.length) {
+        trendChart.clear()
+        trendChart.setOption({
+          title: {
+            text: '暂无库存流水数据',
+            left: 'center', top: 'middle',
+            textStyle: { color: '#475569', fontSize: 13, fontWeight: 'normal' }
+          }
+        })
+        return
       }
+      const categories = points.map(p => (p.date || '').slice(5))
+      const data = points.map(p => Number(p.total_quantity) || 0)
+      const avg = data.length ? data.reduce((a, b) => a + b, 0) / data.length : 0
 
       trendChart.setOption({
         tooltip: { trigger: 'axis' },
-        grid: { left: '3%', right: '4%', bottom: '10%', top: '8%', containLabel: true },
-        xAxis: { type: 'category', data: categories, axisLabel: { color: '#94a3b8', fontSize: 10, interval: 4 } },
-        yAxis: { type: 'value', axisLabel: { color: '#94a3b8' }, splitLine: { lineStyle: { color: 'rgba(148,163,184,0.1)' } } },
+        grid: { left: '3%', right: '4%', bottom: '10%', top: '10%', containLabel: true },
+        xAxis: {
+          type: 'category', data: categories, boundaryGap: false,
+          axisLabel: { color: '#94a3b8', fontSize: 10, interval: 'auto' }
+        },
+        yAxis: {
+          type: 'value', scale: true,
+          axisLabel: { color: '#94a3b8', fontSize: 10 },
+          splitLine: { lineStyle: { color: 'rgba(148,163,184,0.1)' } }
+        },
         series: [{
-          type: 'line', smooth: true, data, symbol: 'none',
+          name: '库存总量', type: 'line', smooth: true, data, symbol: 'none',
           lineStyle: { width: 2, color: '#3b82f6' },
           areaStyle: {
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
@@ -445,11 +540,11 @@ export default {
           },
           markLine: {
             silent: true,
-            data: [{ yAxis: targetTotal.value, label: { formatter: '均值 {c}', color: '#94a3b8' } }],
+            data: [{ yAxis: avg, label: { formatter: '均值 {c}', color: '#94a3b8' } }],
             lineStyle: { color: '#f59e0b', type: 'dashed' }
           }
         }]
-      })
+      }, true)
     }
 
     const showDetail = (row) => { detailData.value = { ...row }; detailVisible.value = true }
@@ -462,7 +557,7 @@ export default {
     const handleExport = async () => {
       exporting.value = true
       try {
-        const data = inventoryData.value || []
+        const data = filteredData.value || []
         if (data.length === 0) {
           ElMessage.warning('没有数据可导出')
           return
@@ -519,9 +614,10 @@ export default {
 
     return {
       loading, exporting, inventoryData, warehouseList, categoryList,
-      filterWarehouseId, filterCategoryId, chartView,
+      filterWarehouseId, filterCategoryId, keyword, filterStatus,
+      chartView, onSearchInput, onSizeChange, filteredData, pagedData,
       detailVisible, detailData, pagination,
-      inventoryTableData, animatedTotal, totalSkuCount, warehouseCount,
+      animatedTotal, totalSkuCount, warehouseCount,
       categoryCount, activeCategoryCount, alertCount, targetTotal,
       pieChartRef, barChartRef, trendChartRef,
       formatQty, statusClass, statusLabel,
@@ -602,12 +698,24 @@ export default {
 /* Filter Bar */
 .filter-bar {
   display: flex; justify-content: space-between; align-items: center;
-  margin-bottom: 20px; padding: 16px 20px;
+  flex-wrap: wrap; gap: 12px;
+  margin-bottom: 20px; padding: 14px 18px;
   background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06);
   border-radius: 12px;
 }
-.filter-left { display: flex; gap: 12px; }
-.filter-select { width: 180px; }
+.filter-left { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.filter-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.filter-input { width: 230px; }
+.filter-input :deep(.el-input__wrapper) {
+  background: rgba(255,255,255,0.05) !important;
+  box-shadow: 0 0 0 1px rgba(255,255,255,0.08) inset !important;
+}
+.filter-input :deep(.el-input__inner) { color: #c8d6e5; }
+.filter-input :deep(.el-input__inner::placeholder) { color: #64748b; }
+.filter-input :deep(.el-input__prefix) { color: #64748b; }
+.filter-count { color: #64748b; font-size: 12px; margin-right: 4px; }
+.filter-select { width: 150px; }
+.filter-select-sm { width: 120px; }
 .filter-select :deep(.el-input__wrapper) {
   background: rgba(255,255,255,0.05) !important; border: 1px solid rgba(255,255,255,0.08);
   box-shadow: none !important;
@@ -639,8 +747,9 @@ export default {
   display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;
 }
 .table-title { font-size: 15px; font-weight: 600; color: #e2e8f0; }
-.qty-cell { color: #60a5fa; font-weight: 600; font-size: 14px; }
-.pagination { margin-top: 16px; text-align: right; }
+.qty-cell { color: #60a5fa; font-weight: 600; font-size: 13.5px; }
+.inventory-table { width: 100%; }
+.pagination { margin-top: 14px; text-align: right; }
 
 /* Status tags */
 .status-tag {
@@ -686,10 +795,37 @@ export default {
 :deep(.el-dialog) { background: #1a2332; border: 1px solid rgba(255,255,255,0.08); }
 :deep(.el-dialog__title) { color: #e2e8f0; }
 :deep(.el-dialog__body) { color: #c8d6e5; }
+:deep(.el-dialog .el-descriptions__label) { color: #94a3b8 !important; background: rgba(255,255,255,0.03) !important; }
+:deep(.el-dialog .el-descriptions__content) { color: #e2e8f0 !important; background: transparent !important; }
+:deep(.el-dialog .el-descriptions__body) { background: transparent !important; }
+:deep(.el-dialog .el-descriptions__cell) { border-color: rgba(255,255,255,0.08) !important; }
+:deep(.el-dialog .el-input-number .el-input__wrapper) {
+  background: rgba(255,255,255,0.05) !important;
+  box-shadow: 0 0 0 1px rgba(255,255,255,0.08) inset !important;
+}
+:deep(.el-dialog .el-input-number .el-input__inner) { color: #e2e8f0; }
+:deep(.el-pagination .el-select .el-input__wrapper) {
+  background: rgba(255,255,255,0.05) !important;
+  box-shadow: 0 0 0 1px rgba(255,255,255,0.08) inset !important;
+}
+:deep(.el-pagination .el-select .el-input__inner) { color: #c8d6e5; }
+:deep(.el-pagination__total) { color: #94a3b8; }
+
+@media (max-width: 1200px) {
+  .stats-row { grid-template-columns: repeat(2, 1fr); }
+  .filter-input { width: 100%; }
+  .filter-left { width: 100%; }
+}
 
 @media (max-width: 900px) {
-  .stats-row { grid-template-columns: repeat(2, 1fr); }
+  .inventory-dashboard { padding: 14px; }
+  .stats-row { grid-template-columns: repeat(2, 1fr); gap: 12px; }
   .charts-row { grid-template-columns: 1fr; }
-  .filter-bar { flex-direction: column; gap: 12px; }
+  .filter-bar { flex-direction: column; align-items: stretch; }
+  .filter-right { justify-content: space-between; }
+  .chart-box { height: 260px; }
+  .trend-box { height: 220px; }
+  .table-section { padding: 14px; }
+  .detail-grid { grid-template-columns: 1fr; }
 }
 </style>

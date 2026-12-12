@@ -428,8 +428,8 @@ class InventoryCheckService:
             if not item:
                 return False, "盘点明细不存在", None
             
-            # 检查盘点单状态
-            if item.check_order.status not in ['draft', 'pending_review']:
+            # 检查盘点单状态（仅草稿可录入，待审核后数据已锁定，避免审核人看到的数被改动）
+            if item.check_order.status != 'draft':
                 return False, f"盘点单当前状态不允许录入数据: {CHECK_ORDER_STATUS.get(item.check_order.status)}", None
             
             # 更新实盘数据
@@ -479,18 +479,22 @@ class InventoryCheckService:
             if not order:
                 return False, "盘点单不存在", 0
             
-            if order.status not in ['draft', 'pending_review']:
+            if order.status != 'draft':
                 return False, f"盘点单当前状态不允许录入数据: {CHECK_ORDER_STATUS.get(order.status)}", 0
-            
+
             success_count = 0
             for item_data in items_data:
                 item_id = item_data.get('item_id')
                 actual_quantity = item_data.get('actual_quantity')
                 difference_reason = item_data.get('difference_reason')
                 remark = item_data.get('remark')
-                
+
+                # 必须校验明细归属于本盘点单，否则可跨单篡改其他盘点单数据
                 item = db.query(InventoryCheckItem).filter(
-                    InventoryCheckItem.id == item_id
+                    and_(
+                        InventoryCheckItem.id == item_id,
+                        InventoryCheckItem.check_order_id == check_order_id
+                    )
                 ).first()
                 
                 if item:
@@ -664,7 +668,11 @@ class InventoryCheckService:
                     InventoryCheckItem.check_order_id == check_order_id
                 ).update({'status': 'reviewed'})
             else:
+                # 驳回回到草稿必须清空审核痕迹，否则重新提交后会被"重复审核"拦截，单据永久无法审核
                 order.status = 'draft'
+                order.reviewer_id = None
+                order.reviewed_at = None
+                order.review_comment = None
             
             db.commit()
             db.refresh(order)
@@ -727,6 +735,9 @@ class InventoryCheckService:
             ).all()
             
             if not items:
+                # 全部无差异也要收口单据，避免盘点单永久停留"已审核"且可被反复执行调整
+                order.status = 'completed'
+                db.commit()
                 return True, "无需调整的物料", 0
             
             adjusted_count = 0
@@ -741,9 +752,14 @@ class InventoryCheckService:
                 ).first()
                 
                 before_quantity = inventory.quantity if inventory else 0
-                # 调整后数量 = 实盘数量
-                after_quantity = item.actual_quantity
-                change_quantity = after_quantity - before_quantity
+                # 按差异增量调整：only 把"账实差异"落到当前库存上，
+                # 不能直接把库存改写为实盘数，否则盘点冻结期间发生的出入库会被抹掉
+                change_quantity = item.difference or (item.actual_quantity - (item.expected_quantity or 0))
+                after_quantity = Decimal(str(before_quantity)) + Decimal(str(change_quantity))
+                if after_quantity < 0:
+                    # 盘点冻结期间已发生出库，盘亏差异不能把库存扣成负数
+                    change_quantity = -Decimal(str(before_quantity))
+                    after_quantity = Decimal('0')
                 
                 if inventory:
                     # 更新库存

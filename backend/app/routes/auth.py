@@ -1,6 +1,9 @@
 """
 认证相关API路由
 """
+import time
+from collections import defaultdict, deque
+
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlalchemy.orm import Session
 from datetime import timedelta
@@ -16,6 +19,39 @@ from app.config import UNAUTHENTICATED_PATHS
 
 router = APIRouter(prefix="/api/auth", tags=["认证"])
 
+# ========== 登录失败限流（进程内，防暴力破解） ==========
+LOGIN_MAX_FAILURES = 5          # 统计窗口内允许的最大失败次数
+LOGIN_FAILURE_WINDOW = 300      # 统计窗口（秒）
+_login_failures = defaultdict(deque)  # key -> deque[失败时间戳]
+
+
+def _login_rate_key(username: str, client_ip: str) -> str:
+    return f"{username.lower()}|{client_ip}"
+
+
+def _check_login_rate_limit(username: str, client_ip: str) -> None:
+    """同一账号 + IP 在窗口期内失败次数过多时，暂时拒绝登录"""
+    key = _login_rate_key(username, client_ip)
+    now = time.time()
+    q = _login_failures[key]
+    while q and now - q[0] > LOGIN_FAILURE_WINDOW:
+        q.popleft()
+    if len(q) >= LOGIN_MAX_FAILURES:
+        wait_seconds = int(LOGIN_FAILURE_WINDOW - (now - q[0])) + 1
+        logger.warning(f"登录被限流 | 用户名: {username} | IP: {client_ip} | 剩余等待: {wait_seconds}s")
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"密码错误次数过多，请 {max(wait_seconds, 1)} 秒后重试"
+        )
+
+
+def _record_login_failure(username: str, client_ip: str) -> None:
+    _login_failures[_login_rate_key(username, client_ip)].append(time.time())
+
+
+def _clear_login_failures(username: str, client_ip: str) -> None:
+    _login_failures.pop(_login_rate_key(username, client_ip), None)
+
 
 @router.post("/login", response_model=dict, summary="用户登录")
 async def login(request: Request, credentials: LoginRequest, db: Session = Depends(get_db)):
@@ -29,14 +65,21 @@ async def login(request: Request, credentials: LoginRequest, db: Session = Depen
 
     logger.info(f"登录尝试 | 用户名: {credentials.username} | IP: {client_ip}")
 
+    # 先做失败次数限流检查
+    _check_login_rate_limit(credentials.username, client_ip)
+
     # 认证用户
     user = AuthService.authenticate_user(credentials.username, credentials.password, db)
     if not user:
+        _record_login_failure(credentials.username, client_ip)
         logger.warning(f"登录失败 | 用户名: {credentials.username} | IP: {client_ip}")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="用户名或密码错误"
         )
+
+    # 登录成功，清空失败计数
+    _clear_login_failures(credentials.username, client_ip)
 
     # 创建令牌
     access_token, refresh_token, expires_in = AuthService.create_tokens(user)

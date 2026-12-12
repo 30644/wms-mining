@@ -11,12 +11,17 @@ import datetime
 from app.database import get_db
 from app.models import InboundOrder, Material, Location, User, Inventory
 from app.schemas.common import APIResponse
-from app.utils.auth import get_current_user, require_role
+from app.utils.auth import get_current_user, require_role, require_roles_strict
 from app.utils.business_tools import PermissionService
 from app.config import SUPER_ADMIN_ROLE
 from app.utils.logger import logger
 
 router = APIRouter()
+
+# 入库执行/作废会直接改库存，限库房管理岗
+_INBOUND_OPERATORS = require_roles_strict(
+    "super_admin", "warehouse_manager", "warehouse_operator"
+)
 
 
 # ============================================================================
@@ -250,7 +255,7 @@ async def execute_inbound(
     order_id: int,
     request: ExecuteRequest = Body(...),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(_INBOUND_OPERATORS)
 ):
     """执行入库（可选择库位，更新库存）"""
     try:
@@ -287,7 +292,7 @@ async def cancel_inbound(
     order_id: int,
     request: CancelRequest = Body(...),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(_INBOUND_OPERATORS)
 ):
     """作废入库单"""
     try:

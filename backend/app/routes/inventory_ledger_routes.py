@@ -226,6 +226,22 @@ def get_inventory_summary(
 
 # ========== 库存趋势分析接口 ==========
 
+@router.get("/daily-trend", summary="近N天库存总量走势")
+def get_daily_total_trend(
+    days: int = Query(30, ge=1, le=365, description="统计天数"),
+    warehouse_id: Optional[int] = Query(None, description="仓库ID筛选"),
+    db = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """现存量页面的趋势图数据：每日库存总量（真实流水倒推）"""
+    success, message, data = InventoryLedgerService.get_daily_total_trend(
+        db=db, days=days, warehouse_id=warehouse_id
+    )
+    if not success:
+        raise HTTPException(status_code=400, detail=message)
+    return {"code": 0, "message": message, "data": data}
+
+
 @router.get("/trend", summary="获取库存趋势")
 def get_inventory_trend(
     material_id: Optional[int] = Query(None, description="物料ID（单物料趋势）"),
@@ -255,10 +271,7 @@ def get_inventory_trend(
         db=db,
         material_id=material_id,
         warehouse_id=warehouse_id,
-        category_id=category_id,
-        start_date=start_date,
-        end_date=end_date,
-        group_by=group_by
+        days=max(1, (end_date - start_date).days + 1),
     )
     
     if not success:

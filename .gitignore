@@ -8,4 +8,6 @@ logs/
 .DS_Store
 *.db
 .env
+.env.*
+.jwt_secret
 node_modules

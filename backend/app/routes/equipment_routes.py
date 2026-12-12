@@ -13,6 +13,17 @@ from app.utils.logger import logger
 
 router = APIRouter()
 
+# 设备台账维护岗：超管 / 库管 / 技术员（其余角色仍按权限表判断）
+_EQUIPMENT_ROLES = {"super_admin", "warehouse_manager", "technical_officer"}
+
+
+def _ensure_equipment_permission(current_user, db, permission: str) -> None:
+    """设备台账权限校验：内置岗位直接放行，其他角色回落到权限表"""
+    if getattr(current_user, "role", None) in _EQUIPMENT_ROLES:
+        return
+    if not PermissionService.check_permission(current_user.id, permission, db):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权限")
+
 
 class CreateEquipmentRequest(BaseModel):
     code: str = Field(..., max_length=50, description="设备编码")
@@ -46,8 +57,7 @@ async def list_equipment(
     current_user: dict = Depends(get_current_user)
 ):
     try:
-        if not PermissionService.check_permission(current_user.id, "equipment:view", db):
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权限")
+        _ensure_equipment_permission(current_user, db, "equipment:view")
 
         query = db.query(Equipment)
         if search:
@@ -91,8 +101,7 @@ async def create_equipment(
     current_user: dict = Depends(get_current_user)
 ):
     try:
-        if not PermissionService.check_permission(current_user.id, "equipment:add", db):
-            raise HTTPException(status_code=403, detail="无权限")
+        _ensure_equipment_permission(current_user, db, "equipment:add")
 
         existing = db.query(Equipment).filter(Equipment.code == req.code).first()
         if existing:
@@ -126,8 +135,7 @@ async def get_equipment(
     current_user: dict = Depends(get_current_user)
 ):
     try:
-        if not PermissionService.check_permission(current_user.id, "equipment:view", db):
-            raise HTTPException(status_code=403, detail="无权限")
+        _ensure_equipment_permission(current_user, db, "equipment:view")
 
         equip = db.query(Equipment).filter(Equipment.id == equipment_id).first()
         if not equip:
@@ -175,8 +183,7 @@ async def update_equipment(
     current_user: dict = Depends(get_current_user)
 ):
     try:
-        if not PermissionService.check_permission(current_user.id, "equipment:edit", db):
-            raise HTTPException(status_code=403, detail="无权限")
+        _ensure_equipment_permission(current_user, db, "equipment:edit")
 
         equip = db.query(Equipment).filter(Equipment.id == equipment_id).first()
         if not equip:
@@ -211,8 +218,7 @@ async def delete_equipment(
     current_user: dict = Depends(get_current_user)
 ):
     try:
-        if not PermissionService.check_permission(current_user.id, "equipment:delete", db):
-            raise HTTPException(status_code=403, detail="无权限")
+        _ensure_equipment_permission(current_user, db, "equipment:delete")
 
         equip = db.query(Equipment).filter(Equipment.id == equipment_id).first()
         if not equip:
@@ -237,8 +243,7 @@ async def add_spare_part(
     current_user: dict = Depends(get_current_user)
 ):
     try:
-        if not PermissionService.check_permission(current_user.id, "equipment:edit", db):
-            raise HTTPException(status_code=403, detail="无权限")
+        _ensure_equipment_permission(current_user, db, "equipment:edit")
 
         equip = db.query(Equipment).filter(Equipment.id == equipment_id).first()
         if not equip:
@@ -280,8 +285,7 @@ async def delete_spare_part(
     current_user: dict = Depends(get_current_user)
 ):
     try:
-        if not PermissionService.check_permission(current_user.id, "equipment:edit", db):
-            raise HTTPException(status_code=403, detail="无权限")
+        _ensure_equipment_permission(current_user, db, "equipment:edit")
 
         sp = db.query(EquipmentSparePart).filter(EquipmentSparePart.id == part_id).first()
         if not sp:

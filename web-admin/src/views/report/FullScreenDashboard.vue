@@ -19,23 +19,21 @@
     </div>
 
     <!-- KPI 统计卡片行 -->
-    <el-row :gutter="12" class="fs-kpi-row">
-      <el-col :span="4" v-for="k in kpis" :key="k.key">
-        <div class="kpi-card">
-          <div class="kpi-icon" :style="{background: k.color}">
-            <el-icon :size="18"><component :is="k.icon" /></el-icon>
-          </div>
-          <div class="kpi-body">
-            <div class="kpi-value" :style="{color: k.color}">{{ k.value }}</div>
-            <div class="kpi-label">{{ k.label }}</div>
-          </div>
-          <div :ref="el => { if (el) sparkRefs[k.key] = el }" class="kpi-spark"></div>
+    <div class="fs-kpi-row">
+      <div class="kpi-card" v-for="k in kpis" :key="k.key">
+        <div class="kpi-icon" :style="{background: k.color}">
+          <el-icon :size="18"><component :is="k.icon" /></el-icon>
         </div>
-      </el-col>
-    </el-row>
+        <div class="kpi-body">
+          <div class="kpi-value" :style="{color: k.color}" :title="k.label">{{ k.value }}</div>
+          <div class="kpi-label">{{ k.label }}</div>
+        </div>
+        <div :ref="el => { if (el) sparkRefs[k.key] = el }" class="kpi-spark"></div>
+      </div>
+    </div>
 
     <!-- 图表行1 -->
-    <el-row :gutter="12" class="fs-chart-row">
+    <el-row :gutter="12" class="fs-chart-row row-main">
       <el-col :span="16">
         <div class="fs-panel">
           <div class="fs-panel-header">
@@ -56,7 +54,7 @@
     </el-row>
 
     <!-- 图表行2 -->
-    <el-row :gutter="12" class="fs-chart-row">
+    <el-row :gutter="12" class="fs-chart-row row-sub">
       <el-col :span="8">
         <div class="fs-panel">
           <div class="fs-panel-header">
@@ -87,8 +85,8 @@
     <div class="fs-marquee">
       <div class="marquee-label">最近出库</div>
       <div class="marquee-track">
-        <div class="marquee-inner">
-          <span v-for="(m, i) in marqueeData" :key="i" class="marquee-item">
+        <div class="marquee-inner" :class="{ 'is-idle': marqueeList.length <= 3 }">
+          <span v-for="(m, i) in marqueeLoop" :key="i" class="marquee-item">
             {{ m.material_name }} ×{{ m.total_quantity }}{{ m.unit }} → {{ m.department || '未指定' }}
             <span class="marquee-sep">|</span>
           </span>
@@ -99,7 +97,7 @@
 </template>
 
 <script>
-import { ref, reactive, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { reportAPI } from '@/api/services'
 import * as echarts from 'echarts'
 import html2canvas from 'html2canvas'
@@ -124,6 +122,18 @@ export default {
     const trendSubtitle = ref('')
     let timer = null
 
+    // 跑马灯：内容复制一份，避免滚到一半出现空白断层
+    const marqueeList = computed(() => (marqueeData.value || []).slice(0, 20))
+    const marqueeLoop = computed(() => [...marqueeList.value, ...marqueeList.value])
+
+    // 金额缩写，避免卡片里数字太长换行
+    const fmtMoney = (v) => {
+      const n = Number(v) || 0
+      if (Math.abs(n) >= 100000000) return '¥' + (n / 100000000).toFixed(2) + '亿'
+      if (Math.abs(n) >= 10000) return '¥' + (n / 10000).toFixed(1) + '万'
+      return '¥' + n.toLocaleString()
+    }
+
     const kpis = reactive([
       { key: 'qty', label: '本月出库次数', value: '--', color: '#409eff', icon: TrendCharts },
       { key: 'amt', label: '本月出库金额', value: '--', color: '#67c23a', icon: Money },
@@ -143,6 +153,13 @@ export default {
       return c
     }
     function updateClock() { nowStr.value = new Date().toLocaleString() }
+    function hexToRgba(hex, alpha) {
+      if (typeof hex !== 'string' || hex[0] !== '#' || hex.length < 7) return hex
+      const r = parseInt(hex.slice(1, 3), 16)
+      const g = parseInt(hex.slice(3, 5), 16)
+      const b = parseInt(hex.slice(5, 7), 16)
+      return `rgba(${r},${g},${b},${alpha})`
+    }
     const axisStyle = { axisLine: { lineStyle: { color: 'rgba(255,255,255,0.08)' } }, axisTick: { show: false }, splitLine: { lineStyle: { color: 'rgba(255,255,255,0.04)' } } }
 
     // ---- API ----
@@ -177,7 +194,7 @@ export default {
         tooltip: { trigger: 'axis', backgroundColor: 'rgba(10,22,40,0.9)', borderColor: 'rgba(64,158,255,0.3)', textStyle: { color: '#e0e6ed', fontSize: 12 } },
         legend: { data: ['出库量', '预测量'], textStyle: { color: '#909399', fontSize: 11 }, top: 0, right: 10 },
         grid: { left: 55, right: 35, top: 40, bottom: 30 },
-        xAxis: { type: 'category', data: xData, axisLabel: { color: '#909399', fontSize: 10 }, ...axisStyle },
+        xAxis: { type: 'category', data: xData, axisLabel: { color: '#909399', fontSize: 10, interval: 'auto', hideOverlap: true }, ...axisStyle },
         yAxis: { type: 'value', axisLabel: { color: '#909399', fontSize: 10 }, nameTextStyle: { color: '#909399' }, ...axisStyle },
         series: [
           {
@@ -243,7 +260,7 @@ export default {
       c.setOption({
         tooltip: { formatter: p => p.value ? `${p.value[0]}<br/><b>${p.value[1]}</b> 次出库` : '', backgroundColor: 'rgba(10,22,40,0.9)', borderColor: 'rgba(64,158,255,0.3)', textStyle: { color: '#e0e6ed' } },
         visualMap: { min: 0, max, orient: 'horizontal', left: 'center', bottom: 4, textStyle: { color: '#909399', fontSize: 10 }, itemWidth: 14, itemHeight: 8, inRange: { color: ['#1a2a1a','#1e4d2b','#2e7d32','#66bb6a','#a5d6a7'] } },
-        calendar: { top: 30, left: 30, right: 30, cellSize: ['auto', 16], range: `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`, dayLabel: { color: '#c8d6e5', fontSize: 10 }, monthLabel: { color: '#c8d6e5', fontSize: 10 }, yearLabel: { show: false }, splitLine: { lineStyle: { color: 'rgba(255,255,255,0.08)' } }, itemStyle: { color: 'rgba(255,255,255,0.03)', borderColor: 'rgba(255,255,255,0.08)', borderWidth: 2 } },
+        calendar: { top: 24, left: 26, right: 26, bottom: 26, cellSize: ['auto', 'auto'], range: `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`, dayLabel: { color: '#c8d6e5', fontSize: 10 }, monthLabel: { color: '#c8d6e5', fontSize: 10 }, yearLabel: { show: false }, splitLine: { lineStyle: { color: 'rgba(255,255,255,0.08)' } }, itemStyle: { color: 'rgba(255,255,255,0.03)', borderColor: 'rgba(255,255,255,0.08)', borderWidth: 2 } },
         series: [{ type: 'heatmap', coordinateSystem: 'calendar', data, itemStyle: { borderRadius: 3 } }]
       })
     }
@@ -285,7 +302,16 @@ export default {
           grid: { left: 0, right: 0, top: 2, bottom: 0 },
           xAxis: { show: false, data: src.map(d => d.day) },
           yAxis: { show: false, min: mn },
-          series: [{ type: 'line', data: vals, smooth: true, symbol: 'none', lineStyle: { width: 1.5, color }, areaStyle: { color: color.replace(')', ',0.1)').replace('rgb','rgba').replace('#','').length < 8 ? color + '1a' : color } }]
+          series: [{
+            type: 'line', data: vals, smooth: true, symbol: 'none',
+            lineStyle: { width: 1.5, color },
+            areaStyle: {
+              color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                { offset: 0, color: hexToRgba(color, 0.28) },
+                { offset: 1, color: hexToRgba(color, 0.02) }
+              ])
+            }
+          }]
         })
       })
     }
@@ -295,8 +321,8 @@ export default {
       const data = await fetchAll()
       // KPI
       kpis[0].value = data.dash.month_outbound_count ?? 0
-      kpis[1].value = '¥' + ((data.dash.month_cost || 0).toLocaleString())
-      kpis[2].value = '¥' + ((data.dash.total_inventory_value || 0).toLocaleString())
+      kpis[1].value = fmtMoney(data.dash.month_cost || 0)
+      kpis[2].value = fmtMoney(data.dash.total_inventory_value || 0)
       kpis[3].value = (data.dash.pending_approvals || 0) + (data.dash.pending_purchases || 0)
       kpis[4].value = data.dash.pending_alerts ?? 0
       const mom = data.yoy.mom
@@ -354,7 +380,7 @@ export default {
 
     return {
       trendRef, deptPieRef, topBarRef, heatmapRef, paretoRef, sparkRefs,
-      kpis, nowStr, isFullscreen, marqueeData, trendSubtitle,
+      kpis, nowStr, isFullscreen, marqueeData, marqueeList, marqueeLoop, trendSubtitle,
       toggleFull, exportPDF,
     }
   }
@@ -362,17 +388,20 @@ export default {
 </script>
 
 <style scoped>
-/* ===== 容器 ===== */
+/* ===== 容器：整屏 flex 布局，图表按剩余高度伸缩 ===== */
 .fullscreen-dashboard {
   position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 2000;
   background: radial-gradient(ellipse at 20% 20%, #0d1f3c 0%, #060e1a 60%);
-  padding: 12px 24px; overflow-y: auto; overflow-x: hidden;
+  padding: 10px 20px 12px;
+  display: flex; flex-direction: column; gap: 10px;
+  overflow: hidden;
 }
 
 /* ===== 标题栏 ===== */
 .fs-header {
   display: flex; align-items: center; justify-content: space-between;
-  margin-bottom: 12px; padding-bottom: 10px;
+  flex-wrap: wrap; gap: 8px;
+  padding-bottom: 8px; flex-shrink: 0;
   border-bottom: 1px solid rgba(64,158,255,0.12);
 }
 .fs-header-left { display: flex; align-items: center; gap: 12px; }
@@ -387,23 +416,28 @@ export default {
   50% { box-shadow: 0 0 18px #409eff, 0 0 32px rgba(64,158,255,0.7); }
 }
 .fs-title {
-  font-size: 22px; font-weight: 700; letter-spacing: 6px; margin: 0;
+  font-size: clamp(16px, 1.35vw, 24px); font-weight: 700; letter-spacing: 4px; margin: 0;
   background: linear-gradient(90deg, #a0c4ff, #409eff, #67c23a);
   -webkit-background-clip: text; -webkit-text-fill-color: transparent;
 }
-.fs-header-right { display: flex; align-items: center; gap: 10px; }
-.fs-time { color: #909399; font-size: 14px; font-family: 'Courier New', monospace; letter-spacing: 1px; }
+.fs-header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.fs-time { color: #909399; font-size: 13px; font-family: 'Courier New', monospace; letter-spacing: 1px; }
 .fs-btn { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: #909399; }
 .fs-btn:hover { border-color: #409eff; color: #409eff; }
 .fs-btn-export { background: rgba(64,158,255,0.15); border: 1px solid rgba(64,158,255,0.3); color: #409eff; }
 .fs-btn-export:hover { background: rgba(64,158,255,0.25); }
 
 /* ===== KPI 卡片 ===== */
-.fs-kpi-row { margin-bottom: 12px; }
+.fs-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px; flex-shrink: 0;
+}
 .kpi-card {
   background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
-  border-radius: 10px; padding: 12px 10px 8px;
-  display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap;
+  border-radius: 10px; padding: 10px 10px 6px;
+  display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap;
+  min-width: 0;
   transition: all 0.3s;
 }
 .kpi-card:hover {
@@ -412,49 +446,85 @@ export default {
   box-shadow: 0 6px 20px rgba(0,0,0,0.3);
 }
 .kpi-icon {
-  width: 36px; height: 36px; border-radius: 8px;
+  width: 34px; height: 34px; border-radius: 8px;
   display: flex; align-items: center; justify-content: center;
   color: #fff; flex-shrink: 0;
 }
 .kpi-body { flex: 1; min-width: 0; }
-.kpi-value { font-size: 22px; font-weight: 700; line-height: 1.1; }
-.kpi-label { font-size: 11px; color: #909399; margin-top: 2px; }
-.kpi-spark { width: 100%; height: 32px; margin-top: 4px; }
+.kpi-value {
+  font-size: clamp(13px, 1.15vw, 21px); font-weight: 700; line-height: 1.15;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.kpi-label {
+  font-size: 11px; color: #909399; margin-top: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.kpi-spark { width: 100%; height: 26px; margin-top: 2px; }
 
 /* ===== 面板 ===== */
-.fs-chart-row { margin-bottom: 12px; }
+.fs-chart-row { margin: 0 !important; min-height: 0; }
+.fs-chart-row.row-main { flex: 1.12 1 0; }
+.fs-chart-row.row-sub { flex: 1 1 0; }
+.fs-chart-row > .el-col { height: 100%; min-width: 0; }
 .fs-panel {
   background: rgba(255,255,255,0.025); border: 1px solid rgba(255,255,255,0.06);
-  border-radius: 16px; padding: 12px 14px; height: 100%;
+  border-radius: 14px; padding: 10px 12px; height: 100%;
+  display: flex; flex-direction: column; min-height: 0;
 }
 .fs-panel-header {
   display: flex; justify-content: space-between; align-items: center;
-  margin-bottom: 6px;
+  margin-bottom: 4px; flex-shrink: 0;
 }
 .fs-panel-title {
-  font-size: 14px; font-weight: 600; color: #e0e6ed;
-  padding-left: 10px; border-left: 3px solid #409eff;
+  font-size: 13.5px; font-weight: 600; color: #e0e6ed;
+  padding-left: 9px; border-left: 3px solid #409eff;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.fs-panel-hint { font-size: 11px; color: #909399; }
-.fs-chart { height: 320px; width: 100%; border-radius: 12px; overflow: hidden; }
+.fs-panel-hint { font-size: 11px; color: #909399; white-space: nowrap; }
+.fs-chart { flex: 1 1 auto; width: 100%; min-height: 0; border-radius: 12px; overflow: hidden; }
 
 /* ===== 跑马灯 ===== */
 .fs-marquee {
   display: flex; align-items: center; gap: 12px;
-  padding: 8px 14px; background: rgba(255,255,255,0.025);
+  padding: 6px 14px; background: rgba(255,255,255,0.025);
   border: 1px solid rgba(255,255,255,0.06); border-radius: 8px;
+  flex-shrink: 0; overflow: hidden;
 }
 .marquee-label {
   font-size: 12px; color: #409eff; font-weight: 600;
   padding: 2px 10px; background: rgba(64,158,255,0.1);
   border-radius: 4px; white-space: nowrap; flex-shrink: 0;
 }
-.marquee-track { flex: 1; overflow: hidden; }
-.marquee-inner { display: inline-block; animation: scroll-left 50s linear infinite; }
+.marquee-track { flex: 1; overflow: hidden; min-width: 0; }
+.marquee-inner { display: inline-block; white-space: nowrap; animation: scroll-left 50s linear infinite; }
+.marquee-inner.is-idle { animation: none; }
 .marquee-item { color: #909399; font-size: 12px; }
 .marquee-sep { color: rgba(255,255,255,0.08); margin: 0 12px; }
 @keyframes scroll-left {
   0% { transform: translateX(0); }
   100% { transform: translateX(-50%); }
+}
+
+/* ===== 不同屏幕尺寸适配 ===== */
+@media (max-width: 1500px) {
+  .fs-kpi-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 1100px) {
+  .fs-panel { padding: 8px 9px; }
+  .fs-panel-title { font-size: 12.5px; }
+}
+@media (max-width: 900px) {
+  .fullscreen-dashboard { padding: 8px 10px 10px; overflow-y: auto; }
+  .fs-kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .fs-chart-row.row-main, .fs-chart-row.row-sub { flex: none; }
+  .fs-chart-row > .el-col { flex: 0 0 100% !important; max-width: 100% !important; margin-top: 8px; }
+  .fs-chart { min-height: 220px; }
+  .fs-panel-title { font-size: 12.5px; }
+}
+/* 屏幕太矮时不强行压扁，改为可滚动查看 */
+@media (max-height: 640px) {
+  .fullscreen-dashboard { overflow-y: auto; }
+  .fs-chart-row.row-main, .fs-chart-row.row-sub { flex: none; }
+  .fs-chart { min-height: 220px; }
 }
 </style>

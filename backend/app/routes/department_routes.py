@@ -9,11 +9,14 @@ from pydantic import BaseModel, Field
 from app.database import get_db
 from app.models import Department, User
 from app.schemas.common import APIResponse
-from app.utils.auth import get_current_user
+from app.utils.auth import get_current_user, require_roles_strict
 from app.config import SUPER_ADMIN_ROLE
 from app.utils.logger import logger
 
 router = APIRouter()
+
+# 部门属于组织主数据，仅超管与库管可在后台维护
+_DEPARTMENT_MAINTAINERS = require_roles_strict("super_admin", "warehouse_manager")
 
 
 class DepartmentCreateRequest(BaseModel):
@@ -84,7 +87,7 @@ async def list_departments(
 async def create_department(
     request: DepartmentCreateRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(_DEPARTMENT_MAINTAINERS)
 ):
     try:
         exists = db.query(Department).filter(Department.code == request.code).first()
@@ -108,7 +111,7 @@ async def update_department(
     department_id: int = Path(..., description='部门ID'),
     request: DepartmentUpdateRequest = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(_DEPARTMENT_MAINTAINERS)
 ):
     try:
         dept = db.query(Department).filter(Department.id == department_id).first()
@@ -135,7 +138,7 @@ async def update_department(
 async def delete_department(
     department_id: int = Path(..., description='部门ID'),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(_DEPARTMENT_MAINTAINERS)
 ):
     try:
         dept = db.query(Department).filter(Department.id == department_id).first()

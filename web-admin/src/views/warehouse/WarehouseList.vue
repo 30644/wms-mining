@@ -4,7 +4,10 @@
       <template #header>
         <div class="card-header">
           <span>仓库列表</span>
-          <el-button type="primary" @click="handleAdd">新增仓库</el-button>
+          <div>
+            <el-button @click="$router.push('/warehouse/material-distribution')">仓库分布图</el-button>
+            <el-button type="primary" @click="handleAdd">新增仓库</el-button>
+          </div>
         </div>
       </template>
       <el-table :data="tableData" v-loading="loading" border stripe>

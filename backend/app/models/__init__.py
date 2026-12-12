@@ -16,6 +16,7 @@ from .nc_config import NcConfig
 from .system_config import SystemConfig
 from .evaluation import SupplierEvaluation
 from .purchase import PurchaseOrder, PURCHASE_STATUS
+from .equipment import Equipment, EquipmentSparePart
 
 __all__ = [
     'Warehouse', 'Shelf', 'Location', 'MaterialCategory', 'Material', 'Inventory',
@@ -26,4 +27,5 @@ __all__ = [
     'InventoryAlertConfig', 'InventoryAlert', 'InventoryLedger', 'InventorySnapshot',
     'ScanInboundSession', 'Department', 'NcConfig', 'MaterialAlias',
     'PurchaseOrder', 'PURCHASE_STATUS',
+    'Equipment', 'EquipmentSparePart',
 ]

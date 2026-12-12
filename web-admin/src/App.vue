@@ -108,9 +108,8 @@ export default {
 /* ===== Table ===== */
 .el-table {
   border-radius: var(--radius-md) !important;
-  overflow: hidden;
   --el-table-border-color: var(--border-color) !important;
-  font-size: 14px !important;
+  font-size: 13.5px !important;
 }
 .el-table th.el-table__cell {
   background: #f9fafb !important;
@@ -118,21 +117,70 @@ export default {
   font-weight: 600 !important;
   font-size: 12px !important;
   letter-spacing: 0.4px;
-  text-transform: uppercase;
   border-bottom: 1.5px solid #e5e7eb !important;
-  padding: 12px 0 !important;
+  padding: 10px 0 !important;
 }
+/* 单元格：紧一点 + 单行省略，关键列更容易一屏看全 */
 .el-table th.el-table__cell > .cell,
 .el-table td.el-table__cell > .cell {
-  padding-left: 16px !important;
-  padding-right: 16px !important;
+  padding-left: 10px !important;
+  padding-right: 10px !important;
+  line-height: 1.45;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
+.el-table td.el-table__cell > .cell { word-break: break-word; }
+.el-table .el-table__cell { padding: 8px 0 !important; }
 .el-table .el-table__row { transition: background-color var(--transition-fast); }
 .el-table .el-table__row:hover td.el-table__cell {
   background-color: #f8faff !important;
 }
 .el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell {
   background-color: #fafbfc;
+}
+
+/* ===== 响应式：小笔记本 / 窄屏压缩表格，让关键列一屏显示 ===== */
+@media (max-width: 1600px) {
+  .el-table { font-size: 13px !important; }
+  .el-table th.el-table__cell > .cell,
+  .el-table td.el-table__cell > .cell { padding-left: 8px !important; padding-right: 8px !important; }
+  .el-table .el-table__cell { padding: 7px 0 !important; }
+}
+@media (max-width: 1366px) {
+  .el-table { font-size: 12.5px !important; }
+  .el-table th.el-table__cell > .cell,
+  .el-table td.el-table__cell > .cell { padding-left: 6px !important; padding-right: 6px !important; }
+  .el-table .el-table__cell { padding: 6px 0 !important; }
+  .el-button--small.is-link,
+  .el-table .el-button.is-link { padding: 4px 8px !important; font-size: 11.5px !important; }
+}
+
+/* 确保表格横向滚动条可见，并 sticky 在视口底部 */
+.el-table .el-table__body-wrapper {
+  overflow-x: auto !important;
+  overflow-y: auto !important;
+}
+.el-table .el-scrollbar__wrap {
+  overflow-x: auto !important;
+}
+
+/* 横向滚动条固定：始终贴在表格可视区域底部 */
+.el-table .el-scrollbar__bar.is-horizontal {
+  position: sticky !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  z-index: 30 !important;
+  height: 8px !important;
+  display: block !important;
+  opacity: 1 !important;
+}
+.el-table .el-scrollbar__bar.is-horizontal .el-scrollbar__thumb {
+  height: 6px !important;
+  background: #c0c4cc !important;
+  border-radius: 3px !important;
+}
+.el-table .el-scrollbar__bar.is-horizontal .el-scrollbar__thumb:hover {
+  background: #909399 !important;
 }
 
 /* ===== Button ===== */
@@ -251,8 +299,14 @@ export default {
 .action-btns {
   display: inline-flex; align-items: center; gap: 4px; flex-wrap: nowrap;
 }
+/* 操作列容器 */
+.el-table .el-table__cell .cell .action-btns,
+.el-table td:last-child .cell,
+.el-table td.el-table__cell:last-child > .cell {
+  display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; justify-content: flex-start;
+}
 
-/* 表格操作列小按钮：统一实心小圆角，与搜索按钮同款 */
+/* 表格操作列小按钮：统一实心小圆角 */
 .el-table .el-button--small.is-link,
 .el-table .el-button.is-link {
   border-radius: 3px !important;
@@ -265,6 +319,8 @@ export default {
   line-height: 1.4 !important;
   box-shadow: 0 1px 3px rgba(79,126,255,0.2) !important;
   transition: all var(--transition-fast) !important;
+  white-space: nowrap !important;
+  flex-shrink: 0;
 }
 .el-table .el-button--small.is-link:hover,
 .el-table .el-button.is-link:hover {
@@ -288,6 +344,11 @@ export default {
 .el-table .el-button.is-link.el-button--danger:hover {
   background: #d92d20 !important;
   box-shadow: 0 4px 8px rgba(228,73,63,0.25) !important;
+}
+
+/* 到货入库列表：操作列专门对齐 */
+.el-table td .cell:has(.el-button--small) {
+  display: flex; align-items: center; gap: 4px; min-width: fit-content;
 }
 
 /* ===== Stat Card ===== */
@@ -334,6 +395,106 @@ export default {
 
 /* ===== Loading ===== */
 .el-loading-mask { backdrop-filter: blur(2px); background: rgba(255,255,255,0.5) !important; }
+
+/* ===== Mobile Responsive ===== */
+@media (max-width: 768px) {
+  /* 卡片 */
+  .el-card__header { padding: 12px 16px !important; font-size: 14px !important; }
+  .el-card__body { padding: 12px !important; }
+
+  /* 表格：水平滚动 */
+  .el-table { font-size: 12px !important; }
+  .el-table th.el-table__cell { font-size: 11px !important; padding: 8px 0 !important; }
+  .el-table th.el-table__cell > .cell,
+  .el-table td.el-table__cell > .cell { padding-left: 8px !important; padding-right: 8px !important; }
+  .el-table .el-button--small.is-link,
+  .el-table .el-button.is-link { font-size: 11px !important; padding: 3px 6px !important; }
+
+  /* 操作列：按钮竖排，压缩列宽 */
+  .el-table td.el-table__cell:last-child > .cell,
+  .el-table td:last-child .cell,
+  .el-table .el-table__cell .cell .action-btns {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 4px !important;
+    width: auto !important;
+    min-width: 0 !important;
+  }
+  .el-table td.el-table__cell:last-child .el-button,
+  .el-table .action-btns .el-button {
+    width: auto !important;
+    margin: 0 !important;
+    padding: 3px 8px !important;
+    font-size: 11px !important;
+    line-height: 1.3 !important;
+  }
+
+  /* 搜索表单：垂直排列 */
+  .search-form { padding: 10px 12px !important; }
+  .search-form .el-form-item { display: block !important; margin-bottom: 8px !important; }
+  .search-form .el-input,
+  .search-form .el-select { width: 100% !important; }
+
+  /* 移动端表单：输入框独占一行 */
+  .el-form:not(.el-form--inline) .el-form-item { display: block !important; }
+  .el-form:not(.el-form--inline) .el-input,
+  .el-form:not(.el-form--inline) .el-select,
+  .el-form:not(.el-form--inline) .el-input-number { width: 100% !important; }
+  .el-form .el-input__inner { overflow-x: auto !important; white-space: nowrap !important; }
+
+  /* 分页 */
+  .el-pagination { font-size: 12px !important; }
+  .el-pagination .el-pagination__sizes,
+  .el-pagination .el-pagination__jump { display: none !important; }
+
+  /* 对话框 */
+  .el-dialog { width: 95% !important; margin: 0 auto !important; }
+  .el-dialog__header { padding: 14px 16px !important; }
+  .el-dialog__body { padding: 16px !important; }
+  .el-dialog__footer { padding: 12px 16px !important; }
+
+  /* 按钮 */
+  .el-button { font-size: 13px !important; padding: 8px 14px !important; }
+
+  /* 标签页 */
+  .el-tabs__item { font-size: 13px !important; padding: 0 12px !important; }
+
+  /* 通知消息等 */
+  .el-message { min-width: auto !important; max-width: 90% !important; }
+
+  /* 对话框表单：label 在上，input 在下 */
+  .el-dialog .el-form-item { display: flex !important; flex-direction: column !important; align-items: stretch !important; margin-bottom: 14px !important; }
+  .el-dialog .el-form-item__label { width: 100% !important; text-align: left !important; padding-bottom: 4px !important; margin-bottom: 0 !important; }
+  .el-dialog .el-form-item__content { margin-left: 0 !important; width: 100% !important; }
+  .el-dialog .el-input, .el-dialog .el-select, .el-dialog .el-input-number { width: 100% !important; }
+
+  /* 描述列表/详情卡片：列自适应 */
+  .el-descriptions { --el-descriptions-item-bordered-label-background: #f9fafb; }
+  .el-descriptions .el-descriptions__body { display: block !important; }
+  .el-descriptions .el-descriptions__table { display: block !important; }
+  .el-descriptions .el-descriptions__row { display: flex !important; flex-wrap: wrap !important; }
+  .el-descriptions .el-descriptions__cell { flex: 1 1 100% !important; min-width: 0 !important; }
+
+  /* 统计卡片行：小屏下 4列变2列 */
+  .el-row > .el-col.el-col-6 { flex: 0 0 50% !important; max-width: 50% !important; margin-bottom: 8px !important; }
+
+  /* 按钮组：竖向排列 */
+  .el-dialog__footer .el-button { width: 100% !important; margin-left: 0 !important; margin-bottom: 8px !important; }
+  .el-dialog__footer { display: flex !important; flex-direction: column-reverse !important; }
+
+  /* 日期选择器/范围选择器 */
+  .el-date-editor, .el-range-editor { width: 100% !important; }
+  .el-date-range-picker { width: 100% !important; max-width: 100% !important; }
+  .el-picker-panel { max-width: 95vw !important; }
+
+  /* 审批中心：卡片间距 */
+  .el-card { margin-bottom: 8px !important; }
+  .el-row .el-card { width: 100% !important; }
+
+  /* 弹窗内容滚动 */
+  .el-dialog__body { max-height: 65vh !important; overflow-y: auto !important; -webkit-overflow-scrolling: touch !important; }
+}
 
 /* ===== Popover ===== */
 .el-popover { border-radius: var(--radius-md) !important; box-shadow: var(--shadow-lg) !important; }

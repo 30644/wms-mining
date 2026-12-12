@@ -4,11 +4,14 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.schemas.common import APIResponse
-from app.utils.auth import get_current_user
+from app.utils.auth import get_current_user, require_roles_strict
 from app.services.reconciliation_service import ReconciliationService
 from app.utils.logger import logger
 
 router = APIRouter(prefix="/api/report", tags=["报表分析"])
+
+# 触发库存同步到 NC 属于对外数据推送，仅管理岗可执行
+_NC_OPERATORS = require_roles_strict("super_admin", "warehouse_manager", "finance")
 
 
 @router.get("/reconciliation", summary="数据对账列表")
@@ -33,7 +36,7 @@ async def get_reconciliation(
 async def sync_nc_data(
     warehouse_id: Optional[int] = Query(None, description="仓库ID"),
     db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user),
+    current_user: dict = Depends(_NC_OPERATORS),
 ):
     """将当前库存数据同步到NC"""
     try:

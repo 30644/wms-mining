@@ -8,5 +8,6 @@ export const inventoryAPI={query:p=>s.get('/api/inventory/query',{params:p})}
 export const inboundAPI={list:p=>s.get('/api/inbound-business/orders',{params:p}),create:d=>s.post('/api/inbound-business/orders',d)}
 export const outboundAPI={list:p=>s.get('/api/outbound-business/orders',{params:p})}
 export const requestAPI={list:p=>s.get('/api/requests/material-requests',{params:p}),create:d=>s.post('/api/requests/material-requests',d)}
-export const approvalAPI={list:p=>s.get('/api/approval',{params:p}),approve:(id,d)=>s.post('/api/approval/'+id+'/approve',d)}
+export const approvalAPI={list:p=>s.get('/api/approval/list',{params:p}),approve:(id,d)=>s.post('/api/approval/'+id+'/approve',d)}
+export const reportAPI={dashboard:()=>s.get('/api/report/dashboard')}
 export const backupAPI={list:()=>s.get('/api/backup/list'),create:()=>s.post('/api/backup/create')}

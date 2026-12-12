@@ -14,19 +14,19 @@
 
     <!-- 统计卡片 -->
     <div class="stats-grid">
-      <div class="stat-card" v-for="s in stats" :key="s.label">
+      <div class="stat-card" v-for="s in stats" :key="s.label" @click="$router.push(s.path)" style="cursor:pointer">
         <div class="stat-icon" :style="{ background: s.bg }">
           <el-icon :size="24"><component :is="s.icon" /></el-icon>
         </div>
         <div class="stat-body">
           <div class="stat-label">{{ s.label }}</div>
           <div class="stat-value">{{ s.value }}</div>
-          <div class="stat-desc">{{ s.desc }}</div>
+          <div class="stat-desc">{{ s.desc }} →</div>
         </div>
       </div>
     </div>
 
-    <!-- 快捷操作 + 待办 -->
+    <!-- 快捷操作 + 仓库分布 -->
     <div class="dashboard-grid">
       <div class="grid-left">
         <el-card class="action-card">
@@ -58,39 +58,6 @@
         </el-card>
       </div>
     </div>
-
-    <!-- 仓库分布图 -->
-    <el-card class="warehouse-dist-card">
-      <template #header>
-        <div class="card-header">
-          <span>仓库分布图</span>
-          <el-button type="primary" link @click="$router.push('/warehouse/map')">查看平面图 →</el-button>
-        </div>
-      </template>
-      <div v-if="warehouseDist.length === 0" class="empty-state">暂无仓库数据</div>
-      <div v-else class="warehouse-grid">
-        <div v-for="wh in warehouseDist" :key="wh.id" class="warehouse-item" @click="$router.push('/warehouse/map')">
-          <div class="wh-header">
-            <span class="wh-name">{{ wh.name }}</span>
-            <el-tag :type="wh.utilization > 80 ? 'danger' : wh.utilization > 50 ? 'warning' : 'success'" size="small">
-              {{ wh.utilization }}%
-            </el-tag>
-          </div>
-          <div class="wh-mini-grid">
-            <div
-              v-for="(cell, ci) in wh.cells"
-              :key="ci"
-              :class="['wh-cell', cellStatus(cell)]"
-              :title="cell.code || '空位'"
-            />
-          </div>
-          <div class="wh-footer">
-            <span>{{ wh.locationCount }} 库位</span>
-            <span>{{ wh.freeCount }} 空闲</span>
-          </div>
-        </div>
-      </div>
-    </el-card>
   </div>
 </template>
 
@@ -101,7 +68,7 @@ import {
   Box, ShoppingCart, Top, Bottom, Warning, Clock, ArrowRight,
   Edit, Document, Search, Folder, DataLine, Goods,
 } from "@element-plus/icons-vue";
-import { approvalAPI, inboundAPI, inventoryAlertAPI, warehouseAPI } from "@/api/services";
+import { approvalAPI, inboundAPI, materialAPI, warehouseAPI } from "@/api/services";
 
 export default {
   name: "Dashboard",
@@ -112,6 +79,7 @@ export default {
   setup() {
     const store = useStore();
     const userName = computed(() => store.userName || "用户");
+    const userRole = computed(() => store.userRole || "");
 
     // 时间
     const currentDate = ref("");
@@ -135,22 +103,52 @@ export default {
       return "晚上好，辛苦了";
     });
 
-    // 统计
+    // 统计卡片（可点击跳转）
     const stats = ref([
-      { label: "总库存量", value: "—", icon: "Goods", bg: "linear-gradient(135deg,#1a56db,#3b82f6)", desc: "当前在库总量" },
-      { label: "待入库", value: "—", icon: "Bottom", bg: "linear-gradient(135deg,#16a34a,#22c55e)", desc: "审核通过待入库" },
-      { label: "待审批", value: "—", icon: "Clock", bg: "linear-gradient(135deg,#ea580c,#f97316)", desc: "待我审批的单据" },
-      { label: "库存预警", value: "—", icon: "Warning", bg: "linear-gradient(135deg,#dc2626,#ef4444)", desc: "低于安全库存" },
+      { label: "物料总数", value: "—", icon: "Goods", bg: "linear-gradient(135deg,#1a56db,#3b82f6)", desc: "全部物料", path: "/material/list" },
+      { label: "待入库", value: "—", icon: "Bottom", bg: "linear-gradient(135deg,#16a34a,#22c55e)", desc: "审核通过待入库", path: "/inbound/list" },
+      { label: "待审批", value: "—", icon: "Clock", bg: "linear-gradient(135deg,#ea580c,#f97316)", desc: "待我审批", path: "/approval" },
+      { label: "库存预警", value: "—", icon: "Warning", bg: "linear-gradient(135deg,#dc2626,#ef4444)", desc: "低于安全库存", path: "/inventory/emergency" },
     ]);
 
-    // 快捷操作
-    const quickActions = [
-      { label: "入库登记", icon: "Bottom", path: "/inbound/create", color: "#16a34a" },
-      { label: "出库登记", icon: "Top", path: "/outbound/create", color: "#1a56db" },
-      { label: "领料申请", icon: "Edit", path: "/request/create", color: "#8b5cf6" },
-      { label: "库存查询", icon: "Search", path: "/inventory/dashboard", color: "#06b6d4" },
-      { label: "调拨管理", icon: "Folder", path: "/transfer/create", color: "#f59e0b" },
-    ];
+    // 角色快捷操作
+    const ROLE_ACTIONS = {
+      super_admin: [
+        { label: "用户管理", icon: "Edit", path: "/system/user", color: "#1a56db" },
+        { label: "入库登记", icon: "Bottom", path: "/inbound/create", color: "#16a34a" },
+        { label: "审批中心", icon: "DataLine", path: "/approval", color: "#ea580c" },
+        { label: "库存查询", icon: "Search", path: "/inventory/dashboard", color: "#06b6d4" },
+        { label: "数据报表", icon: "Document", path: "/report/dashboard", color: "#8b5cf6" },
+        { label: "操作日志", icon: "Folder", path: "/system/log", color: "#f59e0b" },
+      ],
+      warehouse_manager: [
+        { label: "入库登记", icon: "Bottom", path: "/inbound/create", color: "#16a34a" },
+        { label: "出库领料", icon: "Top", path: "/outbound", color: "#1a56db" },
+        { label: "库存盘点", icon: "Box", path: "/inventory/check", color: "#06b6d4" },
+        { label: "审批中心", icon: "DataLine", path: "/approval", color: "#ea580c" },
+        { label: "调拨管理", icon: "Folder", path: "/transfer/list", color: "#f59e0b" },
+        { label: "数据报表", icon: "Document", path: "/report/dashboard", color: "#8b5cf6" },
+      ],
+      warehouse_operator: [
+        { label: "入库登记", icon: "Bottom", path: "/inbound/create", color: "#16a34a" },
+        { label: "出库领料", icon: "Top", path: "/outbound", color: "#1a56db" },
+        { label: "库存盘点", icon: "Box", path: "/inventory/check", color: "#06b6d4" },
+        { label: "报废退库", icon: "Delete", path: "/scrap", color: "#dc2626" },
+        { label: "库存调拨", icon: "Folder", path: "/transfer/list", color: "#f59e0b" },
+        { label: "库存查询", icon: "Search", path: "/inventory/dashboard", color: "#8b5cf6" },
+      ],
+      employee: [
+        { label: "领料申请", icon: "Edit", path: "/request/create", color: "#8b5cf6" },
+        { label: "库存查询", icon: "Search", path: "/inventory/dashboard", color: "#06b6d4" },
+        { label: "我的申请", icon: "Document", path: "/request", color: "#f59e0b" },
+      ],
+      default: [
+        { label: "库存查询", icon: "Search", path: "/inventory/dashboard", color: "#06b6d4" },
+      ],
+    };
+    const quickActions = computed(() => {
+      return ROLE_ACTIONS[userRole.value] || ROLE_ACTIONS.default;
+    });
 
     // 待办
     const pendingItems = ref([]);
@@ -158,23 +156,23 @@ export default {
 
     const fetchStats = async () => {
       try {
-        // 待入库数
-        const inboundRes = await inboundAPI.list({ status: "approved", page: 1, page_size: 1 });
-        stats.value[1].value = inboundRes.data?.data?.total || 0;
+        // 物料总数
+        const matRes = await materialAPI.list({ page_size: 1 });
+        stats.value[0].value = matRes.data?.total || "—";
+
+        // 待入库数（审核通过待入库）
+        const inboundRes = await inboundAPI.list({ status: "approved", page_size: 1 });
+        stats.value[1].value = inboundRes.data?.total || 0;
 
         // 待审批数
-        const approvalRes = await approvalAPI.getPendingList();
-        stats.value[2].value = approvalRes.data?.data?.total || approvalRes.data?.data?.length || 0;
+        const approvalRes = await approvalAPI.getPendingList({ page_size: 1 });
+        stats.value[2].value = approvalRes.data?.total || 0;
 
-        // 预警数
-        const alertRes = await inventoryAlertAPI.getAlertStatistics();
-        stats.value[3].value = alertRes.data?.data?.total || alertRes.data?.data?.alert_count || 0;
-
-        // 库存总量
-        const invRes = await inboundAPI.list();
-        stats.value[0].value = invRes.data?.data?.total || "—";
+        // 库存预警数
+        const emergencyRes = await materialAPI.emergency();
+        stats.value[3].value = emergencyRes.data?.total || 0;
       } catch (e) {
-        // API 暂不可用时保留占位符
+        console.error('Dashboard stats error:', e);
       }
     };
 
@@ -234,18 +232,22 @@ export default {
     const fetchPending = async () => {
       const items = [];
       try {
-        // 待审批
-        const apr = await approvalAPI.getPendingApprovals();
-        const list = apr.data?.data?.list || apr.data?.data || [];
+        const apr = await approvalAPI.getPendingList({ page_size: 5 });
+        const list = apr.data?.list || [];
         if (list.length > 0) {
-          items.push({ id: "approval", title: `${list.length} 个单据待审批`, type: "审批", tagType: "danger", path: "/approval/list" });
+          items.push({ id: "approval", title: `${list.length} 个单据待审批`, type: "审批", tagType: "danger", path: "/approval" });
         }
-
-        // 待入库
-        const inb = await inboundAPI.list({ status: "approved", page: 1, page_size: 5 });
-        const inbTotal = inb.data?.data?.total || 0;
+        const inb = await inboundAPI.list({ status: "approved", page_size: 5 });
+        const inbTotal = inb.data?.total || 0;
         if (inbTotal > 0) {
-          items.push({ id: "inbound", title: `${inbTotal} 个入库单待执行入库`, type: "入库", tagType: "warning", path: "/inbound/list" });
+          items.push({ id: "inbound", title: `${inbTotal} 个入库单待执行`, type: "入库", tagType: "warning", path: "/inbound/list" });
+        }
+        // 库存预警待补货
+        const emg = await materialAPI.emergency();
+        const emgList = emg.data?.list || [];
+        const emgTotal = emg.data?.total || emgList.length;
+        if (emgTotal > 0) {
+          items.push({ id: "emergency", title: `${emgTotal} 个物料库存紧缺待补货`, type: "预警", tagType: "danger", path: "/inventory/emergency" });
         }
       } catch (e) {}
       pendingItems.value = items;
@@ -271,7 +273,7 @@ export default {
 </script>
 
 <style scoped>
-.dashboard { max-width: 1200px; }
+.dashboard { max-width: 1440px; }
 
 /* 欢迎横幅 */
 .welcome-banner {
@@ -450,9 +452,26 @@ export default {
 .wh-cell.off { background: #c0c4cc; }
 .wh-footer { display: flex; gap: 16px; font-size: 12px; color: #94a3b8; }
 
+@media (max-width: 1200px) {
+  .welcome-banner { padding: 22px 26px; }
+  .welcome-text h2 { font-size: 19px; }
+  .time { font-size: 24px; }
+  .stat-card { padding: 16px; gap: 12px; }
+  .stat-value { font-size: 24px; }
+}
 @media (max-width: 900px) {
   .stats-grid { grid-template-columns: repeat(2, 1fr); }
   .dashboard-grid { grid-template-columns: 1fr; }
   .action-grid { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 600px) {
+  .welcome-banner { flex-direction: column; gap: 10px; padding: 16px 20px; text-align: center; }
+  .welcome-text h2 { font-size: 16px; }
+  .time { font-size: 20px; }
+  .stats-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .stat-card { padding: 12px; }
+  .stat-value { font-size: 20px; }
+  .stat-icon { width: 36px; height: 36px; border-radius: 8px; }
+  .action-item { padding: 14px 6px; font-size: 11px; }
 }
 </style>

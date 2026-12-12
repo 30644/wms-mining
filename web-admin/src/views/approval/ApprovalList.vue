@@ -84,6 +84,13 @@
               >详情</el-button
             >
             <el-button
+              v-if="row.next_action === 'warehouse_outbound'"
+              type="warning"
+              link
+              @click="goWarehouseOutbound(row)"
+              >去出库</el-button
+            >
+            <el-button
               v-if="row.status === 'pending' || row.status === 'pending_team_leader' || row.status === 'pending_dept_leader'"
               type="success"
               link
@@ -227,6 +234,9 @@ import { ref, reactive, onMounted } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { approvalAPI, requestAPI } from "@/api/services";
 import { useStore } from "@/stores";
+import { useRouter } from "vue-router";
+
+const router = useRouter();
 
 const loading = ref(false);
 const tableData = ref([]);
@@ -269,6 +279,7 @@ const getTypeName = (type) => {
     transfer: "调拨审批",
     scrap: "报废审批",
     return: "退货审批",
+    request: "领料审批",
     material_request: "领料审批",
     purchase: "采购审批",
   };
@@ -294,6 +305,8 @@ const getStatusName = (status) => {
     pending_review: "待审核",
     pending_team_leader: "待班长审批",
     pending_dept_leader: "待部门审批",
+    pending_leader_review: "待部门审批",
+    pending_warehouse_outbound: "待出库",
     approved: "已通过",
     rejected: "已拒绝",
   };
@@ -339,63 +352,18 @@ const fetchData = async () => {
     let total = 0;
 
     if (queryForm.type === "material_request") {
-      // 领料审批走 requestAPI
-      const store = useStore()
-      const dept = store.user?.department || undefined
-      const dateParams = {}
-      if (queryForm.dateRange?.[0]) dateParams.start_date = queryForm.dateRange[0];
-      if (queryForm.dateRange?.[1]) dateParams.end_date = queryForm.dateRange[1];
-
-      const fetchByStatus = async (s) => {
-        const res = await requestAPI.list({
-          page: pagination.page,
-          page_size: pagination.size,
-          status: s,
-          department: dept,
-          ...dateParams,
-        });
-        return (res.data.list || []).map((item) => ({
-          id: item.id,
-          type: "material_request",
-          business_no: item.order_no,
-          title: `领料申请 - ${item.material_name || ""}`,
-          applicant_name: item.requester_name,
-          apply_date: item.created_at ? item.created_at.slice(0, 10) : "",
-          created_at: item.created_at || "",
-          reason: item.use_purpose,
-          status: item.status,
-        }));
-      };
-
-      if (queryForm.status === "pending") {
-        list = await fetchByStatus("pending_team_leader");
-        list = list.concat(await fetchByStatus("pending_dept_leader"));
-        total = list.length;
-      } else if (queryForm.status === "approved") {
-        const res = await requestAPI.list({
-          page: pagination.page,
-          page_size: pagination.size,
-          status: "pending_warehouse_outbound",
-          department: dept,
-          ...dateParams,
-        });
-        list = (res.data.list || []).map((item) => ({ ...item, type: "material_request", status: "approved" }));
-        total = res.data.total || 0;
-      } else if (queryForm.status === "rejected") {
-        const res = await requestAPI.list({
-          page: pagination.page,
-          page_size: pagination.size,
-          status: "leader_rejected",
-          department: dept,
-          ...dateParams,
-        });
-        list = (res.data.list || []).map((item) => ({ ...item, type: "material_request", status: "rejected" }));
-        total = res.data.total || 0;
-      } else {
-        list = await fetchByStatus("pending_team_leader");
-        list = list.concat(await fetchByStatus("pending_dept_leader"));
-        total = list.length;
-      }
+      // 领料审批：统一走审批中心接口，由后端按角色和部门决定可见范围
+      const res = await approvalAPI.getList({
+        page: pagination.page,
+        size: pagination.size,
+        type: "material_request",
+        status: queryForm.status || undefined,
+        start_date: queryForm.dateRange?.[0],
+        end_date: queryForm.dateRange?.[1],
+        sort_order: sortOrder.value,
+      });
+      list = (res.data.list || []).map((item) => ({ ...item, type: "material_request" }));
+      total = res.data.total || 0;
     } else if (queryForm.type) {
       // 指定了其他类型（inbound/transfer/scrap/return），走审批中心通用接口
       const params = {
@@ -411,33 +379,17 @@ const fetchData = async () => {
       list = res.data.list || [];
       total = res.data.total || 0;
     } else {
-      // 全部类型：领料 + 通用审批中心
-      const fetchRequests = async () => {
-        const res = await requestAPI.list({ page: 1, page_size: 999, status: 'pending_team_leader' });
-        return (res.data.list || []).map((item) => ({
-          id: item.id, type: "material_request",
-          business_no: item.order_no,
-          title: `领料申请 - ${item.material_name || ""}`,
-          applicant_name: item.requester_name,
-          apply_date: item.created_at ? item.created_at.slice(0, 10) : "",
-          created_at: item.created_at || "",
-          reason: item.use_purpose,
-          status: item.status,
-        }));
-      };
-      const [reqs, appr] = await Promise.all([
-        fetchRequests(),
-        approvalAPI.getList({ page: 1, size: 100, sort_order: sortOrder.value }),
-      ]);
-      list = [...reqs, ...(appr.data.list || [])];
-      // 合并后按时间排序
-      const reverse = sortOrder.value !== 'asc';
-      list.sort((a, b) => {
-        const ta = a.created_at || a.apply_date || '';
-        const tb = b.created_at || b.apply_date || '';
-        return reverse ? tb.localeCompare(ta) : ta.localeCompare(tb);
+      // 全部类型：审批中心接口已包含领料申请，无需前端二次拼接
+      const res = await approvalAPI.getList({
+        page: pagination.page,
+        size: pagination.size,
+        status: queryForm.status || undefined,
+        start_date: queryForm.dateRange?.[0],
+        end_date: queryForm.dateRange?.[1],
+        sort_order: sortOrder.value,
       });
-      total = list.length;
+      list = res.data.list || [];
+      total = res.data.total || 0;
     }
 
     tableData.value = list;
@@ -472,6 +424,11 @@ const handleApprove = (row) => {
   approvalDialogVisible.value = true;
 };
 
+// 已审批通过、等待库管执行出库的领料申请，直接跳转到领料管理处理
+const goWarehouseOutbound = () => {
+  router.push("/request/list");
+};
+
 const handleReject = (row) => {
   currentRow.value = row;
   approvalForm.action = "reject";
@@ -488,19 +445,21 @@ const submitApproval = async () => {
         const action = approvalForm.action === "approve" ? "approve" : "reject";
 
         if (currentRow.value.type === "material_request") {
+          // 审批中心返回的 id 为 request_<数字>，实际调用领料接口要用数字主键
+          const requestId = currentRow.value.request_id || currentRow.value.id;
           if (currentRow.value.status === "pending_team_leader") {
             // 班长审批
             if (action === "approve") {
-              await requestAPI.teamLeaderApprove(currentRow.value.id, { comment: approvalForm.comment });
+              await requestAPI.teamLeaderApprove(requestId, { comment: approvalForm.comment });
             } else {
-              await requestAPI.teamLeaderReject(currentRow.value.id, { comment: approvalForm.comment });
+              await requestAPI.teamLeaderReject(requestId, { comment: approvalForm.comment });
             }
           } else {
             // 部门领导审批
             if (action === "approve") {
-              await requestAPI.approve(currentRow.value.id, { comment: approvalForm.comment });
+              await requestAPI.approve(requestId, { comment: approvalForm.comment });
             } else {
-              await requestAPI.reject(currentRow.value.id, { comment: approvalForm.comment });
+              await requestAPI.reject(requestId, { comment: approvalForm.comment });
             }
           }
         } else {

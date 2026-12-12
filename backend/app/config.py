@@ -9,13 +9,73 @@ from datetime import timedelta
 APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.path.join(APP_DIR, "warehouse.db")  # 已经在backend目录中
 
+
+def _load_env_file(env_path: str) -> None:
+    """
+    极简 .env 加载器（无第三方依赖）
+
+    - 仅解析 KEY=VALUE 形式的行，忽略空行和 # 注释
+    - 已存在于环境变量中的键不会被覆盖（环境变量优先级更高）
+    """
+    if not os.path.exists(env_path):
+        return
+    try:
+        with open(env_path, "r", encoding="utf-8") as f:
+            for raw_line in f:
+                line = raw_line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, _, value = line.partition("=")
+                key = key.strip()
+                value = value.strip().strip('"').strip("'")
+                if key and key not in os.environ:
+                    os.environ[key] = value
+    except Exception:  # noqa: BLE001 - 配置加载失败不应阻塞启动
+        pass
+
+
+_load_env_file(os.path.join(APP_DIR, ".env"))
+
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
     f"sqlite:///{DB_PATH}"  # 使用绝对路径
 )
 
+
 # ========== JWT认证配置 ==========
-SECRET_KEY = os.getenv("SECRET_KEY", "your-secret-key-change-in-production-2026")
+def _resolve_secret_key() -> str:
+    """
+    解析 JWT 签名密钥
+
+    优先级：环境变量 SECRET_KEY > backend/.jwt_secret 文件 > 自动生成并落盘
+    不再使用硬编码的默认密钥，避免被用于伪造管理员令牌。
+    """
+    env_secret = os.getenv("SECRET_KEY", "").strip()
+    if env_secret:
+        return env_secret
+
+    secret_file = os.path.join(APP_DIR, ".jwt_secret")
+    if os.path.exists(secret_file):
+        try:
+            with open(secret_file, "r", encoding="utf-8") as f:
+                stored = f.read().strip()
+            if stored:
+                return stored
+        except Exception:  # noqa: BLE001
+            pass
+
+    import secrets
+
+    generated = secrets.token_urlsafe(48)
+    try:
+        with open(secret_file, "w", encoding="utf-8") as f:
+            f.write(generated)
+    except Exception:  # noqa: BLE001 - 只读环境下降级为仅本次进程有效
+        pass
+    return generated
+
+
+SECRET_KEY = _resolve_secret_key()
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 480  # 8小时
 REFRESH_TOKEN_EXPIRE_DAYS = 7
@@ -49,7 +109,7 @@ CORS_ALLOW_METHODS = ["*"]
 CORS_ALLOW_HEADERS = ["*"]
 
 # ========== 系统配置 ==========
-APP_NAME = "大红柳滩矿区智能仓储管理系统"
+APP_NAME = "矿山智能仓储系统"
 APP_VERSION = "1.0.0"
 APP_DESCRIPTION = "基于FastAPI的仓储管理后端系统"
 
@@ -108,14 +168,15 @@ INVENTORY_LOCK_TIMEOUT = int(os.getenv("INVENTORY_LOCK_TIMEOUT", "10"))  # 库�
 INVENTORY_CHECK_INTERVAL = int(os.getenv("INVENTORY_CHECK_INTERVAL", "3600"))  # 库存一致性检查间隔（秒）
 
 # ========== AI智能搜索配置 ==========
-AI_API_KEY = "sk-f50276af4fc24e0d969b9d206ccbd43a"
-AI_API_URL = "https://api.deepseek.com/chat/completions"
-AI_MODEL = "deepseek-chat"
+# 密钥通过环境变量或 backend/.env 提供（DEEPSEEK_API_KEY / AI_API_KEY）
+AI_API_KEY = os.getenv("DEEPSEEK_API_KEY", "") or os.getenv("AI_API_KEY", "")
+AI_API_URL = os.getenv("AI_API_URL", "https://api.deepseek.com/chat/completions")
+AI_MODEL = os.getenv("AI_MODEL", "deepseek-chat")
 
 # ========== 通义千问视觉识别配置 ==========
-QWEN_API_KEY = "sk-f91de9fdbd2c48d7a99c1cda410071d6"
-QWEN_API_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"
-QWEN_VL_MODEL = "qwen-vl-max"
+QWEN_API_KEY = os.getenv("QWEN_API_KEY", "")
+QWEN_API_URL = os.getenv("QWEN_API_URL", "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions")
+QWEN_VL_MODEL = os.getenv("QWEN_VL_MODEL", "qwen-vl-max")
 
 # ========== 业务风控配置 ==========
 # 禁止重复审核

@@ -7,7 +7,7 @@
 """
 from typing import Optional, List, Dict, Tuple
 from sqlalchemy.orm import Session
-from sqlalchemy import and_, or_, desc, asc, func
+from sqlalchemy import and_, or_, desc, asc, func, case
 from datetime import datetime, date, timedelta
 import json
 
@@ -482,27 +482,24 @@ class InventoryLedgerService:
                 query = query.filter(Material.category_id == category_id)
 
             inventories = query.all()
-            
+
+            # 一次性聚合出入库总量（原实现每行 4 个 SQL，物料多时页面会卡）
+            agg_rows = db.query(
+                InventoryLedger.material_id,
+                InventoryLedger.location_id,
+                func.coalesce(func.sum(
+                    case((InventoryLedger.change_quantity > 0, InventoryLedger.change_quantity), else_=0)
+                ), 0),
+                func.coalesce(func.sum(
+                    case((InventoryLedger.change_quantity < 0, InventoryLedger.change_quantity), else_=0)
+                ), 0),
+            ).group_by(InventoryLedger.material_id, InventoryLedger.location_id).all()
+            agg = {(r[0], r[1]): (float(r[2] or 0), float(abs(r[3] or 0))) for r in agg_rows}
+
             result = []
             for inv in inventories:
-                # 查询该物料的入库总量
-                inbound_total = db.query(func.sum(InventoryLedger.change_quantity)).filter(
-                    and_(
-                        InventoryLedger.material_id == inv.material_id,
-                        InventoryLedger.location_id == inv.location_id,
-                        InventoryLedger.change_quantity > 0
-                    )
-                ).scalar() or 0
-                
-                # 查询该物料的出库总量
-                outbound_total = db.query(func.sum(InventoryLedger.change_quantity)).filter(
-                    and_(
-                        InventoryLedger.material_id == inv.material_id,
-                        InventoryLedger.location_id == inv.location_id,
-                        InventoryLedger.change_quantity < 0
-                    )
-                ).scalar() or 0
-                
+                inbound_total, outbound_total = agg.get((inv.material_id, inv.location_id), (0.0, 0.0))
+
                 result.append({
                     'material_id': inv.material_id,
                     'material_code': inv.material.code if inv.material else None,
@@ -516,14 +513,9 @@ class InventoryLedgerService:
                     'warehouse_id': inv.location.warehouse_id if inv.location else None,
                     'warehouse_name': inv.location.warehouse.name if inv.location and inv.location.warehouse else None,
                     'current_quantity': float(inv.quantity) if inv.quantity else 0,
-                    'inbound_total': float(inbound_total),
-                    'outbound_total': float(abs(outbound_total)),
-                    'last_inbound': InventoryLedgerService._get_last_ledger(
-                        db, inv.material_id, inv.location_id, 'inbound'
-                    ),
-                    'last_outbound': InventoryLedgerService._get_last_ledger(
-                        db, inv.material_id, inv.location_id, 'outbound'
-                    )
+                    'safety_stock': float(inv.material.safety_stock or 0) if inv.material else 0,
+                    'inbound_total': inbound_total,
+                    'outbound_total': outbound_total,
                 })
             
             return True, "获取成功", result
@@ -555,7 +547,7 @@ class InventoryLedgerService:
     @staticmethod
     def get_inventory_trend(
         db: Session,
-        material_id: int,
+        material_id: Optional[int] = None,
         warehouse_id: Optional[int] = None,
         days: int = 30
     ) -> Tuple[bool, str, List[Dict]]:
@@ -574,12 +566,12 @@ class InventoryLedgerService:
             start_date = beijing_now() - timedelta(days=days)
             
             query = db.query(InventoryLedger).filter(
-                and_(
-                    InventoryLedger.material_id == material_id,
-                    InventoryLedger.created_at >= start_date
-                )
+                InventoryLedger.created_at >= start_date
             )
-            
+
+            if material_id:
+                query = query.filter(InventoryLedger.material_id == material_id)
+
             if warehouse_id:
                 query = query.filter(InventoryLedger.warehouse_id == warehouse_id)
             
@@ -619,6 +611,46 @@ class InventoryLedgerService:
         
         except Exception as e:
             logger.error(f"获取库存趋势异常 | 错误: {str(e)}")
+            return False, f"获取失败: {str(e)}", []
+
+    @staticmethod
+    def get_daily_total_trend(
+        db: Session,
+        days: int = 30,
+        warehouse_id: Optional[int] = None,
+    ) -> Tuple[bool, str, List[Dict]]:
+        """近 N 天库存总量的每日走势（用流水净变动从当前总量倒推，一次聚合查询）"""
+        try:
+            days = max(1, min(int(days or 30), 365))
+            cur_q = db.query(func.coalesce(func.sum(Inventory.quantity), 0)).join(
+                Location, Inventory.location_id == Location.id
+            )
+            if warehouse_id:
+                cur_q = cur_q.filter(Location.warehouse_id == warehouse_id)
+            current_total = float(cur_q.scalar() or 0)
+
+            end = beijing_now().date()
+            start = end - timedelta(days=days - 1)
+
+            lq = db.query(
+                func.date(InventoryLedger.created_at).label('d'),
+                func.coalesce(func.sum(InventoryLedger.change_quantity), 0),
+            ).filter(InventoryLedger.created_at >= datetime.combine(start, datetime.min.time()))
+            if warehouse_id:
+                lq = lq.filter(InventoryLedger.warehouse_id == warehouse_id)
+            delta = {str(r[0]): float(r[1] or 0) for r in lq.group_by(func.date(InventoryLedger.created_at)).all()}
+
+            running = current_total - sum(delta.values())
+            result = []
+            d = start
+            while d <= end:
+                key = d.strftime('%Y-%m-%d')
+                running += delta.get(key, 0.0)
+                result.append({'date': key, 'total_quantity': round(running, 2)})
+                d += timedelta(days=1)
+            return True, "获取成功", result
+        except Exception as e:
+            logger.error(f"获取库存总量走势异常 | 错误: {str(e)}")
             return False, f"获取失败: {str(e)}", []
 
     @staticmethod

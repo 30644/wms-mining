@@ -10,12 +10,17 @@ from pydantic import BaseModel
 from app.database import get_db, beijing_now
 from app.models import Inventory, Material, MaterialCategory, Location, Warehouse, InventoryCheck, InventoryTransfer, InventoryAlert
 from app.schemas.common import APIResponse, PaginationParams
-from app.utils.auth import get_current_user, require_role
+from app.utils.auth import get_current_user, require_role, require_roles_strict
 from app.utils.logger import logger
 from app.config import SUPER_ADMIN_ROLE
 from app.services.inventory_ledger_service import InventoryLedgerService
 
 router = APIRouter()
+
+# 库存盘点/调拨/安全库存计算属于库存主数据变更，限库房管理岗
+_INVENTORY_MAINTAINERS = require_roles_strict(
+    "super_admin", "warehouse_manager", "warehouse_operator"
+)
 
 
 # ============================================================================
@@ -322,6 +327,7 @@ async def query_inventory(
     material_id: Optional[int] = Query(None),
     material_code: Optional[str] = Query(None),
     material_name: Optional[str] = Query(None),
+    search: Optional[str] = Query(None, description="通用搜索（编码/名称模糊匹配）"),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=1000),
     db: Session = Depends(get_db),
@@ -335,9 +341,15 @@ async def query_inventory(
             query = query.filter(Location.warehouse_id == warehouse_id)
         if material_id:
             query = query.filter(Inventory.material_id == material_id)
-        if material_code:
+        if search:
+            # 自动识别编码或名称，统一模糊搜索
+            query = query.filter(or_(
+                Material.code.ilike(f"%{search}%"),
+                Material.name.ilike(f"%{search}%")
+            ))
+        elif material_code:
             query = query.filter(Material.code.ilike(f"%{material_code}%"))
-        if material_name:
+        elif material_name:
             query = query.filter(Material.name.ilike(f"%{material_name}%"))
 
         total = query.count()
@@ -389,7 +401,7 @@ class CreateInventoryCheckRequest(BaseModel):
 async def create_inventory_check(
     request: CreateInventoryCheckRequest,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(_INVENTORY_MAINTAINERS)
 ):
     """创建库存盘点记录"""
     try:
@@ -409,7 +421,7 @@ async def create_inventory_check(
         # 创建盘点记录
         check = InventoryCheck(
             check_no=check_no,
-            check_date=datetime.beijing_now(),
+            check_date=beijing_now(),
             material_id=request.material_id,
             location_id=request.location_id,
             expected_quantity=request.expected_quantity,
@@ -457,7 +469,7 @@ class CreateInventoryTransferRequest(BaseModel):
 async def create_inventory_transfer(
     request: CreateInventoryTransferRequest,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(_INVENTORY_MAINTAINERS)
 ):
     """创建库存调拨记录"""
     try:
@@ -646,7 +658,7 @@ async def calculate_safety_stock(
     days: int = Body(30, embed=True, description="统计天数"),
     safety_factor: float = Body(1.5, embed=True, description="安全系数"),
     db: Session = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(_INVENTORY_MAINTAINERS)
 ):
     """
     基于历史消耗数据自动计算安全库存。

@@ -11,6 +11,8 @@ from datetime import datetime
 
 from app.models import PurchaseOrder, PURCHASE_STATUS, Material, MaterialCategory, Warehouse, User, InventoryAlert
 from app.utils.logger import logger
+from app.utils.business_tools import PermissionService
+from app.database import beijing_now
 
 
 class PurchaseService:
@@ -213,13 +215,33 @@ class PurchaseService:
                 order.status = 'rejected'
                 order.reviewer_id = reviewer_id
                 order.review_comment = comment
-                order.reviewed_at = datetime.now()
+                order.reviewed_at = beijing_now()
                 db.commit()
                 logger.info(f"采购清单驳回 | 单号: {order.purchase_no} | 审批人: {reviewer_id}")
                 return True, "已驳回", order
 
+            current_status = order.status
+            is_super = reviewer.role == 'super_admin'
+
+            # 申请人不能审批自己的采购单
+            if not is_super and order.applicant_id == reviewer_id:
+                return False, "不能审批本人提交的采购单", None
+
+            # 按审批阶段卡角色：财务初审 → 领导终审，且两级不能是同一人
+            if current_status == 'pending_finance' and not is_super:
+                if not (PermissionService.check_role(reviewer_id, 'finance', db) or
+                        PermissionService.check_role(reviewer_id, 'warehouse_manager', db)):
+                    return False, "财务初审需要财务角色", None
+            if current_status == 'pending_leader' and not is_super:
+                if not (PermissionService.check_role(reviewer_id, 'department_leader', db) or
+                        PermissionService.check_role(reviewer_id, 'approver', db) or
+                        PermissionService.check_role(reviewer_id, 'warehouse_manager', db)):
+                    return False, "终审需要领导角色", None
+                if order.reviewer_id and order.reviewer_id == reviewer_id:
+                    return False, "初审与终审不能为同一人", None
+
             # 超管一级审批直接通过，其他角色二级流转: 财务 → 领导
-            if reviewer.role == 'super_admin':
+            if is_super:
                 status_flow = {
                     'pending_finance': 'approved',
                     'pending_leader': 'approved',
@@ -230,7 +252,6 @@ class PurchaseService:
                     'pending_leader': 'approved',
                 }
 
-            current_status = order.status
             if current_status not in status_flow:
                 return False, f"当前状态 {PURCHASE_STATUS.get(current_status, current_status)} 不可审批", None
 
@@ -238,11 +259,11 @@ class PurchaseService:
             order.status = next_status
             order.reviewer_id = reviewer_id
             order.review_comment = comment
-            order.reviewed_at = datetime.now()
+            order.reviewed_at = beijing_now()
 
             # 如果最终审批通过，记录完成时间
             if next_status == 'approved':
-                order.completed_at = datetime.now()
+                order.completed_at = beijing_now()
 
             db.commit()
             db.refresh(order)
@@ -272,7 +293,7 @@ class PurchaseService:
 
             order.status = 'completed'
             order.purchaser_id = purchaser_id
-            order.completed_at = datetime.now()
+            order.completed_at = beijing_now()
             if remark:
                 order.remark = remark
             db.commit()

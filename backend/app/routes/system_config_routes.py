@@ -8,14 +8,17 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.schemas.common import APIResponse
-from app.utils.auth import get_current_user
+from app.utils.auth import get_current_user, require_roles_strict
 from app.models.system_config import SystemConfig
 from app.utils.logger import logger
 
 router = APIRouter(prefix="/api/system-config", tags=["系统配置"])
 
+# 系统参数仅超级管理员可修改（对应前端「系统设置」菜单权限）
+_SUPER_ADMIN_ONLY = require_roles_strict("super_admin")
+
 DEFAULTS = {
-    "company_name": ("大红柳滩矿区", "公司名称"),
+    "company_name": ("矿山", "公司名称"),
     "default_safety_stock": ("100", "默认安全库存阈值"),
     "auto_backup_days": ("7", "自动备份周期（天）"),
     "alert_check_hours": ("24", "预警检查间隔（小时）"),
@@ -51,7 +54,7 @@ async def get_configs(db: Session = Depends(get_db), _=Depends(get_current_user)
 
 @router.put("", summary="批量更新系统配置")
 async def update_configs(req: BatchConfigRequest, db: Session = Depends(get_db),
-                          _=Depends(get_current_user)):
+                          _=Depends(_SUPER_ADMIN_ONLY)):
     for item in req.items:
         config = db.query(SystemConfig).filter(
             SystemConfig.config_key == item.config_key

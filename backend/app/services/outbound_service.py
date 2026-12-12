@@ -292,7 +292,9 @@ class OutboundService:
                 if not request:
                     logger.warning(f"创建出库单失败: 申请单不存在 | 申请单ID: {request_id}")
                     return False, "申请单不存在", None
-                if not needs_post_approval and request.status != 'approved':
+                if not needs_post_approval and request.status not in (
+                    'approved', 'pending_warehouse_outbound', 'completed'
+                ):
                     logger.warning(f"创建出库单失败: 申请单未批准 | 申请单ID: {request_id} | 状态: {request.status}")
                     return False, f"申请单未批准（当前状态: {request.status}）", None
 
@@ -315,6 +317,25 @@ class OutboundService:
                 ).first()
                 if not item_material:
                     return False, f"物资ID {item_material_id} 不存在或已禁用", None
+
+            # 生成出库单号前先校验库存（草稿除外），避免审批通过后执行时才发现不足导致超发
+            planned_status = 'out_of_stock' if (needs_post_approval or outbound_type != 'requisition') \
+                else ('draft' if save_as_draft else 'pending_approval')
+            if planned_status != 'draft':
+                need_map = {}
+                for item in items:
+                    mid = item.get('material_id') or fm_id
+                    lid = item.get('location_id') or fm_loc_id
+                    key = (mid, lid)
+                    need_map[key] = need_map.get(key, 0.0) + float(item.get('quantity') or 0)
+                for (mid, lid), need_qty in need_map.items():
+                    inv = db.query(Inventory).filter(
+                        and_(Inventory.material_id == mid, Inventory.location_id == lid)
+                    ).first()
+                    available = float(inv.quantity) if inv else 0.0
+                    if available < need_qty:
+                        mat = db.query(Material).filter(Material.id == mid).first()
+                        return False, f"库存不足：{mat.name if mat else mid} 需要 {need_qty}，可用 {available}", None
 
             # 生成出库单号
             outbound_no = OutboundService.generate_outbound_no(outbound_type, db)
@@ -342,7 +363,7 @@ class OutboundService:
                 recipient_department=recipient_department,
                 status=order_status,
                 needs_post_approval=needs_post_approval,
-                created_at=datetime.now()
+                created_at=beijing_now()
             )
 
             db.add(outbound_order)
@@ -702,6 +723,33 @@ class OutboundService:
             return False, f"更新库存失败: {str(e)}"
 
     @staticmethod
+    def _create_cancel_ledger(outbound_order, material_id, location_id, qty,
+                              before_qty, after_qty, operator_id, db):
+        """作废出库单时写反向库存流水，保证台账与库存一致"""
+        try:
+            loc = db.query(Location).filter(Location.id == location_id).first()
+            mat = db.query(Material).filter(Material.id == material_id).first()
+            operator = db.query(User).filter(User.id == operator_id).first()
+            InventoryLedgerService.create_ledger(
+                db=db,
+                material_id=material_id,
+                location_id=location_id,
+                warehouse_id=loc.warehouse_id if loc else None,
+                business_type='outbound_cancel',
+                business_id=outbound_order.id,
+                business_no=outbound_order.outbound_no,
+                change_quantity=float(qty),
+                before_quantity=before_qty,
+                after_quantity=after_qty,
+                unit=mat.unit if mat else '件',
+                operator_id=operator_id,
+                operator_name=operator.real_name if operator else None,
+                remark=f'出库单作废回补: {outbound_order.outbound_no}'
+            )
+        except Exception as e:
+            logger.warning(f"作废出库单写流水失败 | 单号: {outbound_order.outbound_no} | 错误: {str(e)}")
+
+    @staticmethod
     def cancel_outbound_order(
         outbound_order_id: int,
         cancelled_by: int,
@@ -727,14 +775,14 @@ class OutboundService:
                 logger.warning(f"作废出库单失败: 出库单不存在 | 出库单ID: {outbound_order_id}")
                 return False, "出库单不存在"
 
-            # 检查状态是否允许作废
-            cannot_cancel_status = ['out_of_stock', 'cancelled']
+            # 检查状态是否允许作废（已出库/已完成必须允许作废，否则库存无法回滚）
+            cannot_cancel_status = ['cancelled', 'rejected']
             if outbound_order.status in cannot_cancel_status:
                 logger.warning(f"作废出库单失败: 出库单状态不允许作废 | 状态: {outbound_order.status}")
                 return False, f"出库单状态不允许作废（当前状态: {outbound_order.status}）"
 
-            # 如果已出库，需要恢复库存
-            if outbound_order.status == 'out_of_stock':
+            # 已实际出库（out_of_stock / completed）需要回补库存并写反向流水
+            if outbound_order.status in ('out_of_stock', 'completed'):
                 items = outbound_order.outbound_items or []
                 if not items:
                     # 向后兼容：使用订单级字段
@@ -745,7 +793,14 @@ class OutboundService:
                         )
                     ).with_for_update().first()
                     if inventory:
+                        before_qty = float(inventory.quantity)
                         inventory.quantity += outbound_order.quantity
+                        OutboundService._create_cancel_ledger(
+                            outbound_order, outbound_order.material_id,
+                            outbound_order.location_id,
+                            outbound_order.quantity, before_qty,
+                            float(inventory.quantity), cancelled_by, db
+                        )
                 else:
                     for item in items:
                         inventory = db.query(Inventory).filter(
@@ -755,7 +810,13 @@ class OutboundService:
                             )
                         ).with_for_update().first()
                         if inventory:
+                            before_qty = float(inventory.quantity)
                             inventory.quantity += item.quantity
+                            OutboundService._create_cancel_ledger(
+                                outbound_order, item.material_id, item.location_id,
+                                item.quantity, before_qty,
+                                float(inventory.quantity), cancelled_by, db
+                            )
 
             outbound_order.status = 'cancelled'
             db.commit()

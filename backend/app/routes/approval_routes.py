@@ -73,6 +73,64 @@ def _query_approvals(db: Session, model, status_filter, id_prefix, biz_type,
         return []
 
 
+def _request_to_approval(o: Request, display_status: str = None):
+    """领料申请 -> 审批中心行数据"""
+    requester = getattr(o, 'requester', None)
+    mat = getattr(o, 'material', None)
+    created = o.created_at
+    st = display_status or o.status
+    # 兼容历史数据中的旧状态名
+    if st == 'pending_leader_review':
+        st = 'pending_dept_leader'
+    if st == 'pending_team_leader':
+        approver = '待班长审批'
+    elif st == 'pending_dept_leader':
+        approver = '待部门领导/库管审批'
+    elif st == 'pending_warehouse_outbound':
+        approver = '待库管出库'
+    else:
+        approver = ''
+    return {
+        'id': f'request_{o.id}',
+        'type': 'material_request',
+        'business_no': o.request_no or '',
+        'title': f"领料申请 - {mat.name if mat else ''}",
+        'applicant_name': (requester.real_name or requester.username) if requester else '',
+        'department_name': requester.department if requester else '',
+        'apply_date': created.isoformat()[:10] if created else '',
+        'created_at': created.isoformat() if created else '',
+        'status': st,
+        'current_approver': approver,
+        'next_action': 'warehouse_outbound' if st == 'pending_warehouse_outbound' else None,
+        'material_name': mat.name if mat else None,
+        'specification_text': mat.specification if mat else None,
+        'unit_text': mat.unit if mat else None,
+        'quantity': float(o.quantity or 0),
+        'reason': o.reason or '',
+        'request_no': o.request_no or '',
+    }
+
+
+def _query_request_approvals(db: Session, statuses, department: Optional[str] = None,
+                             display_status: str = None):
+    """按状态查询领料申请；department 为 None 表示不限部门，异常时返回空列表"""
+    try:
+        rows = db.query(Request).filter(Request.status.in_(list(statuses))).all()
+        results = []
+        for o in rows:
+            requester = getattr(o, 'requester', None)
+            if department is not None and (not requester or requester.department != department):
+                continue
+            results.append(_request_to_approval(o, display_status))
+        return results
+    except Exception as e:
+        logger.warning(f"查询领料申请审批列表异常: {str(e)}")
+        return []
+
+
+REQUEST_PENDING_STATUSES = ('pending_team_leader', 'pending_dept_leader', 'pending_leader_review')
+
+
 def _get_pending_approvals(db: Session, current_user: User):
     """获取待审批列表"""
     approvals = []
@@ -86,13 +144,38 @@ def _get_pending_approvals(db: Session, current_user: User):
             '到货单 {no} 验收', no_field='inbound_no', applicant_attr='operator',
         )
 
-    # 库管领导审批领料申请
-    if PermissionService.check_role(current_user.id, 'warehouse_manager', db) or \
-       PermissionService.check_role(current_user.id, 'super_admin', db):
+    # 领料申请（两级审批：班长 -> 部门领导/库管）
+    is_super_admin = PermissionService.check_role(current_user.id, 'super_admin', db)
+    if is_super_admin:
+        # 超管可见全部待审批领料申请
+        approvals += _query_request_approvals(db, REQUEST_PENDING_STATUSES)
+    else:
+        if PermissionService.check_role(current_user.id, 'team_leader', db):
+            # 班长：本部门待班长审批
+            approvals += _query_request_approvals(
+                db, ('pending_team_leader',), current_user.department,
+            )
+        if PermissionService.check_role(current_user.id, 'department_leader', db):
+            # 部门领导：本部门待领导审批
+            approvals += _query_request_approvals(
+                db, ('pending_dept_leader', 'pending_leader_review'), current_user.department,
+            )
+        elif PermissionService.check_role(current_user.id, 'warehouse_manager', db):
+            # 库管：仓储审批覆盖所有部门（部门领导已覆盖本部门时不再重复添加）
+            approvals += _query_request_approvals(
+                db, ('pending_dept_leader', 'pending_leader_review'),
+            )
+
+    # 出库单审批（领用出库等需审批的单据）
+    if PermissionService.check_role(current_user.id, 'warehouse_manager', db) or is_super_admin:
         approvals += _query_approvals(
-            db, Request, 'pending_leader_review', 'request', 'outbound',
-            '领料申请 {no}', no_field='request_no', applicant_attr='requester',
+            db, OutboundOrder, 'pending_approval', 'outbound', 'outbound',
+            '出库单 {no}', no_field='outbound_no', applicant_attr='operator',
         )
+
+    # 已审批通过、等待库管执行出库的领料申请（不是审批动作，避免库管漏单）
+    if PermissionService.check_role(current_user.id, 'warehouse_manager', db) or is_super_admin:
+        approvals += _query_request_approvals(db, ('pending_warehouse_outbound',))
 
     # 调拨单审批
     if PermissionService.check_role(current_user.id, 'warehouse_manager', db) or \
@@ -124,7 +207,17 @@ def _get_pending_approvals(db: Session, current_user: User):
         db, current_user.role
     )
 
-    return approvals
+    # 去重：同一用户可能匹配多个审批角色
+    seen = set()
+    unique = []
+    for a in approvals:
+        key = a.get('id')
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(a)
+
+    return unique
 
 
 @router.get('/list', summary='获取审批列表')
@@ -141,6 +234,10 @@ async def get_approval_list(
     current_user: User = Depends(get_current_user)
 ):
     try:
+        # 领料申请兼容旧类型名 request
+        if type == 'request':
+            type = 'material_request'
+
         # pending 状态走待审批列表
         if status in (None, '', 'pending'):
             all_approvals = _get_pending_approvals(db, current_user)
@@ -148,7 +245,9 @@ async def get_approval_list(
             if type:
                 all_approvals = [a for a in all_approvals if a['type'] == type]
             if status == 'pending':
-                all_approvals = [a for a in all_approvals if a['status'] == 'pending']
+                # 领料申请保留细分状态（待班长/待部门），统一按 pending 前缀判断
+                all_approvals = [a for a in all_approvals
+                                 if str(a.get('status', '')).startswith('pending')]
 
             # 排序
             reverse = sort_order != 'asc'
@@ -218,6 +317,19 @@ async def get_approval_list(
                         'quantity': float(o.quantity),
                     })
 
+        # 领料申请已通过 / 已驳回
+        if not filter_type or filter_type == 'material_request':
+            if status == 'approved':
+                all_approvals += _query_request_approvals(
+                    db, ('pending_warehouse_outbound', 'approved', 'completed'),
+                    display_status='approved',
+                )
+            elif status == 'rejected':
+                all_approvals += _query_request_approvals(
+                    db, ('leader_rejected', 'rejected', 'cancelled'),
+                    display_status='rejected',
+                )
+
         # 排序
         reverse = sort_order != 'asc'
         if sort_by == 'created_at':
@@ -242,7 +354,7 @@ async def get_pending_list(
 ):
     try:
         all_approvals = _get_pending_approvals(db, current_user)
-        pending = [a for a in all_approvals if a['status'] == 'pending']
+        pending = [a for a in all_approvals if str(a.get('status', '')).startswith('pending')]
         total = len(pending)
         start = (page - 1) * size
         items = pending[start:start + size]
@@ -386,6 +498,59 @@ async def approval_approve(
                     extra['direct_issue_quantity'] = float(order.direct_issue_quantity) if order.direct_issue_quantity else 0
                     extra['inbound_status'] = order.status
             return APIResponse(code=0, message='操作成功', data=extra)
+        elif biz_type == 'request':
+            # 领料申请审批（班长 -> 部门领导/库管）
+            order = db.query(Request).filter(Request.id == biz_id).first()
+            if not order:
+                raise HTTPException(status_code=404, detail='领料申请不存在')
+            is_super = PermissionService.check_role(current_user.id, 'super_admin', db)
+            is_wh = PermissionService.check_role(current_user.id, 'warehouse_manager', db)
+            requester = getattr(order, 'requester', None)
+            if not is_super and not is_wh and requester and \
+               requester.department != current_user.department:
+                raise HTTPException(status_code=403, detail='只能审批本部门的申请')
+            # 申请人不能审批自己的申请（避免班长/领导自审自发）
+            if not is_super and order.requester_id == current_user.id:
+                raise HTTPException(status_code=403, detail='不能审批本人提交的申请')
+
+            status_now = 'pending_dept_leader' if order.status == 'pending_leader_review' else order.status
+            if status_now == 'pending_team_leader':
+                if not (is_super or PermissionService.check_role(current_user.id, 'team_leader', db)):
+                    raise HTTPException(status_code=403, detail='无班长审批权限')
+                order.status = 'pending_dept_leader' if action == 'approve' else 'leader_rejected'
+            elif status_now == 'pending_dept_leader':
+                if not (is_super or is_wh or
+                        PermissionService.check_role(current_user.id, 'department_leader', db)):
+                    raise HTTPException(status_code=403, detail='无领导审批权限')
+                order.status = 'pending_warehouse_outbound' if action == 'approve' else 'leader_rejected'
+            else:
+                raise HTTPException(status_code=400, detail='领料申请当前状态不允许审批')
+
+            from app.database import beijing_now
+            order.leader_reviewer_id = current_user.id
+            order.leader_reviewed_at = beijing_now()
+            order.leader_comment = request.comment
+            db.commit()
+            return APIResponse(code=0, message='操作成功', data={
+                'id': order.id, 'request_no': order.request_no, 'status': order.status,
+            })
+        elif biz_type == 'outbound':
+            from app.services.outbound_service import OutboundService
+            is_super_o = PermissionService.check_role(current_user.id, 'super_admin', db)
+            if not (is_super_o or PermissionService.check_role(current_user.id, 'warehouse_manager', db)):
+                raise HTTPException(status_code=403, detail='无出库审批权限')
+            if action not in ('approve', 'reject'):
+                raise HTTPException(status_code=400, detail=f'无效的审批动作: {action}')
+            success, msg = OutboundService.approve_outbound_order(
+                outbound_order_id=biz_id,
+                approver_id=current_user.id,
+                action=action,
+                comment=request.comment,
+                db=db
+            )
+            if not success:
+                raise HTTPException(status_code=400, detail=msg)
+            return APIResponse(code=0, message=msg, data={'id': biz_id, 'status': action})
         elif biz_type == 'purchase':
             from app.services.purchase_service import PurchaseService as PurchaseSvc
             success, msg, _ = PurchaseSvc.approve_purchase(

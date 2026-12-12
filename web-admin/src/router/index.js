@@ -457,6 +457,22 @@ const businessRoutes = [
       permission: "purchase:list",
     },
   },
+  // 设备台账
+  {
+    path: "/equipment",
+    name: "Equipment",
+    redirect: "/equipment/list",
+    meta: { title: "设备管理", requiresAuth: true },
+  },
+  {
+    path: "/equipment/list",
+    name: "EquipmentList",
+    component: () => import("../views/equipment/EquipmentList.vue"),
+    meta: {
+      title: "设备台账",
+      requiresAuth: true,
+    },
+  },
   // 审批中心
   {
     path: "/approval",
@@ -644,8 +660,8 @@ let isRoutesAdded = false;
 router.beforeEach(async (to, from, next) => {
   // 设置页面标题
   document.title = to.meta.title
-    ? `${to.meta.title} - WMS仓库管理系统`
-    : "WMS仓库管理系统";
+    ? `${to.meta.title} - 矿山智能仓储系统`
+    : "矿山智能仓储系统";
 
   // 公开路由直接放行
   if (to.meta.public) {

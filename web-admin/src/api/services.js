@@ -50,8 +50,10 @@ service.interceptors.response.use(
         window.location.href = "/login";
       }
     }
-    // Extract backend error message (custom format: {code, message})
-    const msg = error.response?.data?.message || error.message;
+    // Extract backend error message (FastAPI detail / custom format)
+    const data = error.response?.data;
+    let msg = data?.message || data?.detail || error.message;
+    if (Array.isArray(msg)) msg = msg.join('; ');
     return Promise.reject(new Error(msg));
   },
 );
@@ -173,6 +175,8 @@ export const inventoryAPI = {
     service.get(`/api/inventory/warehouse/${warehouseId}`),
   getLedgerSummary: (params) =>
     service.get("/api/inventory-ledger/summary", { params }),
+  getDailyTrend: (params) =>
+    service.get("/api/inventory-ledger/daily-trend", { params }),
   getConsumptionComparison: (params) => service.get("/api/inventory-ledger/consumption-comparison", { params }),
   getByMaterial: (materialId) =>
     service.get(`/api/inventory/material/${materialId}`),

@@ -15,11 +15,24 @@ from app.utils.logger import logger
 class AISearchService:
     """AI搜索服务，调用 DeepSeek API 进行语义扩展和图片识别"""
 
+    last_error = ""  # 最近一次识别失败的详细原因
+
+    @staticmethod
+    def _parse_deepseek_error(resp_text: str) -> str:
+        """解析 DeepSeek 错误，返回带充值链接的提示"""
+        return "DeepSeek余额不足，请检查：https://platform.deepseek.com"
+
+    @staticmethod
+    def _parse_qwen_error(resp_text: str) -> str:
+        """解析阿里云 Qwen-VL 错误，返回带充值链接的提示"""
+        return "阿里千问(Qwen-VL)余额不足，请检查：https://bailian.console.aliyun.com"
+
     @staticmethod
     def _call_deepseek(system_prompt: str, user_prompt: str, image_data: Optional[str] = None, max_tokens: int = 300, timeout: int = 30) -> Optional[str]:
         """调用 DeepSeek/OpenAI 兼容 API"""
         if not AI_API_KEY:
             logger.warning("AI_API_KEY 未配置，AI搜索不可用")
+            AISearchService.last_error = "DeepSeek API Key 未配置"
             return None
 
         try:
@@ -55,12 +68,15 @@ class AISearchService:
 
         except httpx.TimeoutException:
             logger.error("AI搜索超时")
+            AISearchService.last_error = "AI服务请求超时"
             return None
         except httpx.HTTPStatusError as e:
             logger.error(f"AI搜索HTTP错误: {e.response.status_code} {e.response.text[:200]}")
+            AISearchService.last_error = AISearchService._parse_deepseek_error(e.response.text)
             return None
         except Exception as e:
             logger.error(f"AI搜索异常: {str(e)}")
+            AISearchService.last_error = f"AI服务异常: {str(e)[:100]}"
             return None
 
     @staticmethod
@@ -69,7 +85,7 @@ class AISearchService:
         扩展搜索关键词，返回同义词和相关词列表
         例如: "螺丝刀" → ["螺丝刀", "起子", "改锥", "螺丝批"]
         """
-        system_prompt = "你是一个仓储物料管理的同义词专家。请根据用户输入的工具/物料名称，列出所有常见的中文同义词、别称和俗称。只返回逗号分隔的词列表，不要序号，不要其他任何文字。"
+        system_prompt = "你是矿山/矿区/工业仓储领域的物料管理专家。请根据用户输入的物料名称，列出矿山矿区仓库中常见的同义词、别称、俗称。优先使用矿山行业术语（如衬板、牙板、筛网、钢球、托辊、输送带、黄药、浮选剂、破碎机配件、球磨机、颚破等）。只返回逗号分隔的词列表，不要序号，不要其他任何文字。"
 
         user_prompt = f"请列出「{query}」的所有常见同义词和别称，包括原始词本身："
 
@@ -120,6 +136,8 @@ class AISearchService:
                     {"role": "user", "content": [{"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image_b64}"}}, {"type": "text", "text": "这是什么物料？5个关键词："}]}
                 ]}
                 r = httpx.post(QWEN_API_URL, headers=h, json=p, timeout=30)
+                if r.status_code != 200:
+                    AISearchService.last_error = AISearchService._parse_qwen_error(r.text)
                 r.raise_for_status()
                 txt = r.json().get("choices", [{}])[0].get("message", {}).get("content", "").strip()
                 if txt:
@@ -127,8 +145,8 @@ class AISearchService:
                     if kw: logger.info(f"Qwen-VL: {kw}"); return kw
             except Exception as e:
                 logger.warning(f"Qwen-VL 不可用: {str(e)[:80]}")
-        # 回退：增强像素分析
-        return AISearchService._infer_keywords_from_pixels(image_b64)
+        # 识图只用 Qwen-VL，失败不再回退 DeepSeek
+        return None
 
     @staticmethod
     def _infer_keywords_from_pixels(image_b64: str) -> Optional[List[str]]:

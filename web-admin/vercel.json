@@ -4,7 +4,7 @@
   "outputDirectory": "dist",
   "framework": null,
   "rewrites": [
-    {"source": "/api/:path*", "destination": "http://110.154.155.41:8765/api/:path*"},
+    {"source": "/api/:path*", "destination": "https://wms-mining-production.up.railway.app/api/:path*"},
     {"source": "/:path*", "destination": "/index.html"}
   ]
 }

@@ -42,6 +42,10 @@
         <el-table-column label="操作" width="100" fixed="right">
           <template #default="{ row }">
             <el-button type="primary" link @click="handleView(row)">查看</el-button>
+            <el-button
+              v-if="row.status === 'draft' || row.status === 'leader_rejected'"
+              type="warning" link @click="handleResubmit(row)"
+            >{{ row.status === 'leader_rejected' ? '重新提交' : '提交审批' }}</el-button>
             <el-button type="success" link @click="handleCopy(row)">再次申领</el-button>
           </template>
         </el-table-column>
@@ -62,6 +66,7 @@
 <script>
 import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { requestAPI } from '@/api/services'
 
 export default {
@@ -100,13 +105,22 @@ export default {
     const handleAdd = () => { router.push('/request/create') }
     const handleView = (row) => { router.push(`/request/create?id=${row.id}`) }
     const handleCopy = (row) => { router.push(`/request/create?copy_from=${row.id}`) }
+    const handleResubmit = async (row) => {
+      try {
+        await requestAPI.submit(row.id)
+        ElMessage.success('提交审批成功')
+        loadData()
+      } catch (error) {
+        ElMessage.error(error?.response?.data?.detail || '提交失败')
+      }
+    }
     const handleReset = () => {
       Object.assign(searchForm, { order_no: '', status: '' })
       loadData()
     }
 
     onMounted(() => { loadData() })
-    return { loading, tableData, searchForm, pagination, getStatusType, getStatusName, loadData, handleAdd, handleView, handleCopy, handleReset }
+    return { loading, tableData, searchForm, pagination, getStatusType, getStatusName, loadData, handleAdd, handleView, handleCopy, handleResubmit, handleReset }
   }
 }
 </script>

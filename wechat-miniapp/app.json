@@ -19,7 +19,7 @@
   "window": {
     "backgroundTextStyle": "light",
     "navigationBarBackgroundColor": "#1a237e",
-    "navigationBarTitleText": "仓储管理系统",
+    "navigationBarTitleText": "矿山智能仓储系统",
     "navigationBarTextStyle": "white"
   },
   "tabBar": {

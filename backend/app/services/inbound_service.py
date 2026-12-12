@@ -659,6 +659,16 @@ class InboundService:
                     return False, msg
             else:
                 inbound_order.status = 'rejected'
+                # 驳回实物入库时，已生成的越库领用出库单必须一并作废，避免"货未入库却已记账领用"
+                if inbound_order.outbound_order_id:
+                    from app.models import OutboundOrder
+                    di_order = db.query(OutboundOrder).filter(
+                        OutboundOrder.id == inbound_order.outbound_order_id
+                    ).first()
+                    if di_order and di_order.status not in ('cancelled',):
+                        di_order.status = 'cancelled'
+                        di_order.approval_comment = (di_order.approval_comment or '') + ' | 入库审核驳回，越库单自动作废'
+                        logger.info(f"入库审核驳回，自动作废越库出库单 | 单号: {di_order.outbound_no}")
 
             db.commit()
 
@@ -702,6 +712,11 @@ class InboundService:
             if not inbound_order.material_id:
                 return False, "直接领用需要关联物料"
 
+            # 直领数量以 direct_issue_quantity 为准，未填时才视为全部直领
+            di_qty = inbound_order.direct_issue_quantity or inbound_order.quantity
+            if Decimal(str(di_qty)) <= 0 or Decimal(str(di_qty)) > Decimal(str(inbound_order.quantity)):
+                return False, "直接领用数量不合法"
+
             # 生成出库单号
             date_str = beijing_now().strftime('%Y%m%d')
             outbound_count = db.query(OutboundOrder).filter(
@@ -715,7 +730,7 @@ class InboundService:
                 outbound_type='direct_issue',
                 material_id=inbound_order.material_id,
                 location_id=inbound_order.location_id,
-                quantity=inbound_order.quantity,
+                quantity=di_qty,
                 reason=inbound_order.direct_issue_reason or '直接领用',
                 warehouse_manager_id=inbound_order.warehouse_manager_id,
                 status='completed',
@@ -729,23 +744,31 @@ class InboundService:
                 order_id=outbound_order.id,
                 material_id=inbound_order.material_id,
                 location_id=inbound_order.location_id,
-                quantity=inbound_order.quantity,
+                quantity=di_qty,
                 batch_no=inbound_order.batch_info,
             )
             db.add(outbound_item)
 
-            # 扣除库存（出库）
-            success, msg = InboundService.update_inventory_on_outbound(
-                inbound_order.material_id,
-                inbound_order.location_id,
-                inbound_order.quantity,
-                outbound_order.id,
-                outbound_no,
-                inbound_order.warehouse_manager_id,
-                db
+            # 越库直领的物料从未进入库存，不允许扣现有库存；只写 0 变动台账用于追溯
+            loc = db.query(Location).filter(Location.id == inbound_order.location_id).first()
+            mat = db.query(Material).filter(Material.id == inbound_order.material_id).first()
+            operator = db.query(User).filter(User.id == inbound_order.warehouse_manager_id).first()
+            InventoryLedgerService.create_ledger(
+                db=db,
+                material_id=inbound_order.material_id,
+                location_id=inbound_order.location_id,
+                warehouse_id=loc.warehouse_id if loc else None,
+                business_type='direct_issue',
+                business_id=outbound_order.id,
+                business_no=outbound_no,
+                change_quantity=0,
+                before_quantity=0,
+                after_quantity=0,
+                unit=mat.unit if mat else '件',
+                operator_id=inbound_order.warehouse_manager_id,
+                operator_name=operator.real_name if operator else None,
+                remark=f'越库直领: {outbound_no}'
             )
-            if not success:
-                return False, msg
 
             # 关联入库单到出库单
             inbound_order.outbound_order_id = outbound_order.id
@@ -818,6 +841,50 @@ class InboundService:
             return False, f"库存扣除失败: {str(e)}"
 
     @staticmethod
+    def ensure_inbound_material(inbound_order: InboundOrder, db: Session = None) -> Tuple[bool, str]:
+        """
+        保证入库单已关联物料（material_id）。
+        到货登记允许只填物料名称，此时 material_id 为空，
+        直接入库会因 inventory.material_id NOT NULL 而失败；这里自动匹配或创建物料。
+        """
+        if inbound_order.material_id:
+            return True, "已关联物料"
+
+        name_text = (getattr(inbound_order, 'material_name_text', None) or '').strip()
+        if not name_text:
+            return False, "入库单未关联物料且未填写物料名称，无法入库"
+
+        matched = db.query(Material).filter(
+            Material.name == name_text,
+            Material.is_active == True
+        ).first()
+        if matched:
+            inbound_order.material_id = matched.id
+            logger.info(f"入库单自动匹配物料 | 名称: {name_text} → ID: {matched.id}")
+            return True, "已匹配物料"
+
+        unit = getattr(inbound_order, 'unit_text', None) or '件'
+        spec = getattr(inbound_order, 'specification_text', None) or ''
+        default_cat = db.query(MaterialCategory).first()
+        if not default_cat:
+            default_cat = MaterialCategory(name='默认分类', is_active=True)
+            db.add(default_cat)
+            db.flush()
+
+        new_mat = Material(
+            category_id=default_cat.id,
+            name=name_text,
+            specification=spec,
+            unit=unit,
+            is_active=True
+        )
+        db.add(new_mat)
+        db.flush()
+        inbound_order.material_id = new_mat.id
+        logger.info(f"入库单自动创建物料 | 名称: {name_text} → ID: {new_mat.id} | 分类: {default_cat.name}")
+        return True, "已创建物料"
+
+    @staticmethod
     def update_inventory_on_inbound(
         inbound_order_id: int,
         db: Session = None
@@ -845,6 +912,11 @@ class InboundService:
                 return False, f"入库单状态不正确"
             
             material_id = inbound_order.material_id
+            if not material_id:
+                success, msg = InboundService.ensure_inbound_material(inbound_order, db)
+                if not success:
+                    return False, msg
+                material_id = inbound_order.material_id
             location_id = inbound_order.location_id
             total_qty = inbound_order.quantity
             di_qty = inbound_order.direct_issue_quantity or Decimal('0')

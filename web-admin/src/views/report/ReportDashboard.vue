@@ -7,30 +7,28 @@
     </div>
 
     <!-- 统计卡片 + sparkline + 同比环比 -->
-    <el-row :gutter="16" class="stat-cards">
-      <el-col :span="4" v-for="card in statCards" :key="card.label">
-        <el-card shadow="hover" :class="['stat-card', card.color]">
-          <div class="stat-value">{{ card.value }}</div>
-          <div class="stat-label">{{ card.label }}</div>
-          <div v-if="card.growth !== undefined" class="stat-growth" :style="{color: card.growth >= 0 ? '#67c23a' : '#f56c6c'}">
-            {{ card.growth >= 0 ? '↑' : '↓' }}{{ Math.abs(card.growth) }}%
-            <span class="growth-hint">{{ card.growthLabel }}</span>
-          </div>
-          <div :ref="el => { if (el && card.sparkKey) sparkRefs[card.sparkKey] = el }" class="stat-spark"></div>
-        </el-card>
-      </el-col>
-    </el-row>
+    <div class="stat-cards">
+      <el-card shadow="hover" v-for="card in statCards" :key="card.label" :class="['stat-card', card.color]">
+        <div class="stat-value" :title="String(card.value)">{{ card.value }}</div>
+        <div class="stat-label">{{ card.label }}</div>
+        <div v-if="card.growth !== undefined" class="stat-growth" :style="{color: card.growth >= 0 ? '#67c23a' : '#f56c6c'}">
+          {{ card.growth >= 0 ? '↑' : '↓' }}{{ Math.abs(card.growth) }}%
+          <span class="growth-hint">{{ card.growthLabel }}</span>
+        </div>
+        <div :ref="el => { if (el && card.sparkKey) sparkRefs[card.sparkKey] = el }" class="stat-spark"></div>
+      </el-card>
+    </div>
 
     <!-- 图表行1: 趋势 + 部门饼图 -->
     <el-row :gutter="16" class="chart-row">
       <el-col :span="12">
         <el-card header="出库趋势（近12月+预测）">
-          <div ref="trendChartRef" style="height:300px"></div>
+          <div ref="trendChartRef" class="rpt-chart"></div>
         </el-card>
       </el-col>
       <el-col :span="12">
         <el-card header="部门领料占比">
-          <div ref="deptPieRef" style="height:300px"></div>
+          <div ref="deptPieRef" class="rpt-chart"></div>
         </el-card>
       </el-col>
     </el-row>
@@ -39,12 +37,12 @@
     <el-row :gutter="16" class="chart-row">
       <el-col :span="12">
         <el-card header="TOP10 高频出库物料">
-          <div ref="freqBarRef" style="height:300px"></div>
+          <div ref="freqBarRef" class="rpt-chart"></div>
         </el-card>
       </el-col>
       <el-col :span="12">
         <el-card header="ABC 帕累托分析">
-          <div ref="paretoRef" style="height:300px"></div>
+          <div ref="paretoRef" class="rpt-chart"></div>
         </el-card>
       </el-col>
     </el-row>
@@ -53,7 +51,7 @@
     <el-row :gutter="16" class="chart-row">
       <el-col :span="24">
         <el-card header="采购准时率（按供应商）">
-          <div ref="ontimeRef" style="height:300px"></div>
+          <div ref="ontimeRef" class="rpt-chart"></div>
         </el-card>
       </el-col>
     </el-row>
@@ -268,17 +266,43 @@ export default {
 
 <style scoped>
 .dashboard-actions { text-align: right; margin-bottom: 12px; }
-.stat-cards { margin-bottom: 16px; }
+
+/* 统计卡片：按屏幕宽度自适应列数，避免 6 张卡在 1366 屏被挤扁 */
+.stat-cards {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
 .stat-card { text-align: center; }
-.stat-value { font-size: 22px; font-weight: 700; }
-.stat-label { font-size: 13px; color: #909399; margin-top: 2px; }
+.stat-card :deep(.el-card__body) { padding: 14px 10px !important; }
+.stat-value {
+  font-size: clamp(15px, 1.4vw, 22px); font-weight: 700;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.stat-label { font-size: 12.5px; color: #909399; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stat-growth { font-size: 12px; font-weight: 600; margin-top: 2px; }
 .growth-hint { font-weight: 400; color: #909399; margin-left: 2px; }
-.stat-spark { height: 36px; margin-top: 2px; }
+.stat-spark { height: 34px; margin-top: 2px; }
 .stat-card.blue .stat-value { color: #409eff; }
 .stat-card.green .stat-value { color: #67c23a; }
 .stat-card.purple .stat-value { color: #9b59b6; }
 .stat-card.orange .stat-value { color: #e6a23c; }
 .stat-card.red .stat-value { color: #f56c6c; }
 .chart-row { margin-bottom: 16px; }
+.rpt-chart { height: clamp(240px, 32vh, 340px); width: 100%; }
+
+/* 中等屏幕：3 列 x 2 行 */
+@media (max-width: 1500px) {
+  .stat-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .stat-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .stat-card :deep(.el-card__body) { padding: 10px 8px !important; }
+  .stat-value { font-size: 17px; }
+  .stat-label { font-size: 11.5px; }
+  .stat-spark { height: 26px; }
+  /* 图表行：单列 */
+  .chart-row .el-col { flex: 0 0 100% !important; max-width: 100% !important; margin-bottom: 8px !important; }
+}
 </style>

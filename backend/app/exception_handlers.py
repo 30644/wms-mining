@@ -1,29 +1,35 @@
 """
 全局异常处理
 """
+import uuid
+
 from fastapi import Request, status
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from app.utils.logger import logger
 
+GENERIC_SERVER_ERROR_MESSAGE = "服务器内部错误，请稍后重试或联系管理员"
+
 
 async def global_exception_handler(request: Request, exc: Exception):
     """
     全局异常处理器
-    
-    参数：
-    - request: 请求对象
-    - exc: 异常对象
+
+    安全说明：不把内部异常信息（SQL 语句、文件路径、堆栈片段）返回给前端，
+    只返回可追踪的 error_id，具体原因写入服务端日志。
     """
-    logger.error(f"全局异常捕获 | 路径: {request.url.path} | 异常: {str(exc)}")
-    
+    error_id = uuid.uuid4().hex[:12]
+    logger.error(
+        f"全局异常捕获 | error_id={error_id} | 路径: {request.url.path} | 异常: {str(exc)}"
+    )
+
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={
             "code": 500,
-            "message": "服务器内部错误",
-            "detail": str(exc) if hasattr(exc, '__str__') else "未知错误"
+            "message": GENERIC_SERVER_ERROR_MESSAGE,
+            "detail": f"错误编号：{error_id}（请将编号提供给管理员定位问题）"
         }
     )
 
@@ -31,14 +37,35 @@ async def global_exception_handler(request: Request, exc: Exception):
 async def http_exception_handler(request: Request, exc: Exception):
     """
     HTTP异常处理器
+
+    安全说明：5xx 统一隐去内部详情（部分路由会把 str(e) 塞进 detail），
+    4xx 保留业务提示供前端展示。
     """
-    logger.warning(f"HTTP异常 | 状态码: {exc.status_code} | 信息: {exc.detail}")
-    
+    status_code = getattr(exc, "status_code", 500)
+    detail = getattr(exc, "detail", None)
+
+    if status_code >= 500:
+        error_id = uuid.uuid4().hex[:12]
+        logger.error(
+            f"HTTP异常(5xx) | error_id={error_id} | 状态码: {status_code} | "
+            f"路径: {request.url.path} | 信息: {detail}"
+        )
+        return JSONResponse(
+            status_code=status_code,
+            content={
+                "code": status_code,
+                "message": GENERIC_SERVER_ERROR_MESSAGE,
+                "detail": f"错误编号：{error_id}"
+            }
+        )
+
+    logger.warning(f"HTTP异常 | 状态码: {status_code} | 路径: {request.url.path} | 信息: {detail}")
+
     return JSONResponse(
-        status_code=exc.status_code,
+        status_code=status_code,
         content={
-            "code": exc.status_code,
-            "message": exc.detail,
+            "code": status_code,
+            "message": detail,
         }
     )
 

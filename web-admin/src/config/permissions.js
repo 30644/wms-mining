@@ -271,6 +271,15 @@ export const MENU_CONFIG = [
           ROLES.WAREHOUSE_MANAGER,
         ],
       },
+      {
+        path: "/equipment/list",
+        name: "EquipmentList",
+        title: "设备管理",
+        roles: [
+          ROLES.SUPER_ADMIN,
+          ROLES.WAREHOUSE_MANAGER,
+        ],
+      },
     ],
   },
   {

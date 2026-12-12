@@ -123,6 +123,7 @@ class OutboundOrder(Base):
     reason = Column(String(200))
     warehouse_manager_id = Column(Integer, ForeignKey('users.id'), nullable=False)
     status = Column(String(30), default='pending_approval')
+    needs_post_approval = Column(Boolean, default=False, comment='紧急领料：已出库，待事后审批')
     approver_id = Column(Integer, ForeignKey('users.id'))
     approved_at = Column(DateTime)
     approval_comment = Column(Text)

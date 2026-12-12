@@ -7,11 +7,14 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.schemas.common import APIResponse
-from app.utils.auth import get_current_user
+from app.utils.auth import get_current_user, require_roles_strict
 from app.models.nc_config import NcConfig
 from app.utils.logger import logger
 
 router = APIRouter(prefix="/api/nc-config", tags=["NC配置"])
+
+# NC 配置决定库存数据发往何处，仅管理岗可修改（对应前端「NC数据同步」菜单）
+_NC_MAINTAINERS = require_roles_strict("super_admin", "warehouse_manager", "finance")
 
 
 class NcConfigRequest(BaseModel):
@@ -40,7 +43,7 @@ async def get_config(db: Session = Depends(get_db), _=Depends(get_current_user))
 
 @router.put("", summary="更新NC配置")
 async def update_config(req: NcConfigRequest, db: Session = Depends(get_db),
-                         _=Depends(get_current_user)):
+                         _=Depends(_NC_MAINTAINERS)):
     config = db.query(NcConfig).first()
     if not config:
         config = NcConfig()
